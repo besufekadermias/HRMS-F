@@ -1,35 +1,44 @@
-# Hadiya HRMS local setup on Windows
+# Hadiya HRMS
 
-Open PowerShell in the folder containing this README. The backend uses Node.js. XAMPP supplies MariaDB, shown as **MySQL** in the XAMPP Control Panel.
+Run the Admin, Public, and Employee portals locally on Windows. Follow [Fresh install](#fresh-install) to set up a new instance or [Move an existing installation](#move-an-existing-installation) to keep your accounts and HR records.
 
-## Install dependencies
+## Prepare the new PC
 
-With Node.js 24 LTS installed, run the following once for the backend and all three portals.
+1. Install Git for Windows, Node.js 24 LTS (which includes npm), and XAMPP for Windows. [Git](https://git-scm.com/download/win) · [Node.js](https://nodejs.org/en/download) · [XAMPP](https://www.apachefriends.org/download.html)
+2. Open PowerShell in the folder where you want to keep the project. Clone the repository and install the dependencies for the backend and all three portals.
 
-```powershell
-npm.cmd run install:all
-```
-
-## Create the local database
-
-1. Open **XAMPP Control Panel** and click **Start** next to **MySQL**. The default database port is `3306`.
-2. The backend defaults to host `127.0.0.1`, port `3306`, user `root`, an empty password, and database `hrms_hadiya_db`. If those match your local XAMPP settings, go to step 3. To use different settings, create `server/.env` with the values below and edit the lines that differ. If you previously imported the older schema, use a fresh name such as `hrms_hadiya_local` for `DB_NAME` to keep your existing data.
-
-   ```dotenv
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_USER=root
-   DB_PASSWORD=
-   DB_NAME=hrms_hadiya_db
+   ```powershell
+   git clone https://github.com/besufekadermias/HRMS-F.git
+   Set-Location HRMS-F
+   npm.cmd run install:all
    ```
 
-3. From the project folder, run the migration. It creates the database and tables, initializes the local data store on a fresh install, and imports existing records.
+   If GitHub prompts you to sign in, use an account with access to the repository.
+
+3. In **XAMPP Control Panel**, start **MySQL**. XAMPP uses this label for its MariaDB service.
+
+### Database settings
+
+HRMS uses the settings below by default. With a standard local XAMPP installation, these defaults are enough. If you use a different database name, port, username, or password, create `server/.env` and adjust the values for this PC.
+
+```dotenv
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=hrms_hadiya_db
+```
+
+## Fresh install
+
+1. Use an unused database name. If `hrms_hadiya_db` already exists on this PC, set `DB_NAME` in `server/.env` to a new name such as `hrms_hadiya_local`.
+2. Run the migration from the project folder. It creates the database and tables and initializes `server/data/store.json`.
 
    ```powershell
    npm.cmd run migrate
    ```
 
-4. On a fresh database with no admin account, create the first admin. Enter the sign-in email as the username and choose a unique password in the PowerShell credential prompt.
+3. Create the first admin. In the PowerShell credential prompt, enter the admin email as the username and choose a password of at least eight characters.
 
    ```powershell
    $firstAdmin = Get-Credential -Message 'Enter the first HRMS admin email and a new password'
@@ -45,32 +54,58 @@ npm.cmd run install:all
    }
    ```
 
-5. Start the backend and leave that terminal open.
+4. Start the app and sign in to the Admin portal with the account you just created. [Start and verify](#start-and-verify)
+
+## Move an existing installation
+
+Take two backups from the same installation. The `server/data/` folder holds the local HR store, including employee records, settings, and application files stored by HRMS. The MariaDB export holds the database tables, including admin and applicant accounts.
+
+### On the old PC
+
+1. Stop the HRMS backend with **Ctrl+C**. Keep **MySQL** running while you make both backups.
+2. Copy the entire `server/data/` folder to a private backup location. Check that the copy includes `store.json`.
+3. Start **Apache** in XAMPP and open phpMyAdmin. Select the database named by `DB_NAME` in the old project's `server/.env`. If you use the defaults, select `hrms_hadiya_db`. [phpMyAdmin](http://localhost/phpmyadmin/)
+4. Open **Export**, choose **Custom** and **SQL**, and export all tables with both structure and data. Leave **Add CREATE DATABASE / USE statement** unchecked. Click **Export** and save the `.sql` file outside the project folder.
+5. Transfer both backups privately. Keep the data folder, SQL export, and `.env` files out of Git.
+
+### On the new PC
+
+1. Complete [Prepare the new PC](#prepare-the-new-pc). Keep the backend stopped until both backups are restored. Recreate any custom `server/.env` settings using this PC's database connection details.
+2. Start **Apache** in XAMPP and open phpMyAdmin. Create an empty database with the configured `DB_NAME` and choose the `utf8mb4_unicode_ci` collation. If that name is already in use, choose a new one and update `server/.env`. [phpMyAdmin](http://localhost/phpmyadmin/)
+3. Select the empty database, open **Import**, choose your `.sql` file, and click **Import**. Wait for the success message.
+4. If the new project already has a `server/data/` folder, move it to a separate backup location first. Copy the backed-up `data` folder into the new project's `server` folder and confirm the restored store is at `server/data/store.json`.
+5. From the project folder, run the migration to update the restored database.
+
+   ```powershell
+   npm.cmd run migrate
+   ```
+
+6. Start the app and sign in again with your existing accounts. Check a few employee records and an existing application or attachment before retiring the old installation. [Start and verify](#start-and-verify)
+
+## Start and verify
+
+1. Make sure **MySQL** is running in XAMPP. From the project folder, start the backend and leave its PowerShell terminal open.
 
    ```powershell
    npm.cmd start
    ```
 
-6. Open the [database connection check](http://localhost:3000/api/health/db) and look for `"connected": true`. To browse the tables, start **Apache** in XAMPP, open [phpMyAdmin](http://localhost/phpmyadmin/), and select your database.
+2. Check that the backend reports `"status": "ok"` and the database check shows `"connected": true` for the database you configured. [Backend health](http://localhost:3000/health) · [Database health](http://localhost:3000/api/health/db)
+3. Run each portal command in its own PowerShell terminal from the project folder. Open the portals using `localhost` so sign-in cookies work across the portals and backend.
 
-## Open the portals
+   | Portal | PowerShell command | Browser |
+   | --- | --- | --- |
+   | Admin | `npm.cmd --prefix admin run dev -- --port 5173 --strictPort` | [localhost:5173](http://localhost:5173) |
+   | Public | `npm.cmd --prefix client run dev -- --port 5174 --strictPort` | [localhost:5174](http://localhost:5174) |
+   | Employee | `npm.cmd --prefix employee run dev -- --strictPort` | [localhost:5175](http://localhost:5175) |
 
-Run each command in its own PowerShell terminal from the project folder.
+For later sessions, start XAMPP MySQL and repeat the startup commands above.
 
-| Portal | Command | Open in your browser |
-| --- | --- | --- |
-| Admin | `npm.cmd --prefix admin run dev -- --port 5173 --strictPort` | [Admin portal](http://localhost:5173) |
-| Public | `npm.cmd --prefix client run dev -- --port 5174 --strictPort` | [Public portal](http://localhost:5174) |
-| Employee | `npm.cmd --prefix employee run dev -- --strictPort` | [Employee portal](http://localhost:5175) |
+## Troubleshooting
 
-Employee registrations, edits, imports, and deletions in the portal update the MariaDB `employees` table. To bring in employees registered with an older version, run `npm.cmd run migrate` once and restart the backend. Open **hrms_hadiya_db → employees → Browse** in phpMyAdmin to see the records.
-
-The backend uses `server/data/store.json` for the roster, applications, payroll, and other HR records. Git ignores `server/data/`. Use private storage for backups of this folder.
-
-## Sign-in after the update
-
-Start XAMPP MySQL before signing in. The backend automatically creates `applicant_accounts` and `portal_sessions` in the configured database. To see a public registration in phpMyAdmin, open **applicant_accounts → Browse**. Applicants who registered in an older browser-only version must register once again.
-
-On an existing database, run `npm.cmd run migrate:admins` from the project folder, then restart the backend. This upgrades the `admin_users` table and imports the account from `server/data/store.json` once. The existing email and password still work. In phpMyAdmin, open **hrms_hadiya_db → admin_users → Browse** to see the email and `password_hash`. The backend reads admin accounts from MariaDB and saves changes made under **My Account → Login & Security** there.
-
-The backend converts existing employee passwords to hashes on startup. Employees use their individual passwords. To reset an employee password, enter a new temporary password in the admin employee editor. The employee sets their own password at their next sign-in. Use the same hostname, such as `localhost`, for the portals and the backend so the browser can restore the session.
+| Symptom | What to check |
+| --- | --- |
+| Migration or database health check shows a connection error | Start XAMPP MySQL and check the host and port in `server/.env` if you customized them. |
+| MariaDB reports `ER_ACCESS_DENIED_ERROR` | Match `DB_USER` and `DB_PASSWORD` in `server/.env` to the MariaDB account on this PC. |
+| A portal cannot reach the backend | Check that `npm.cmd start` is running. If you changed the backend port, set `VITE_API_URL` in each portal's `.env` to `http://localhost:<port>/api`, then restart the portal terminals. |
+| Records or accounts are missing after a move | Check that the database health page shows the database you imported and that the restored `store.json` is in `server/data/`. Applicants whose accounts were created in the older browser-only version need to register again. |

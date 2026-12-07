@@ -397,6 +397,7 @@ const INITIAL_DATA = {
     },
   ],
 
+  employees: [],
   enquiries: [],
 };
 

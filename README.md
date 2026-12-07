@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Hadiya HRMS local setup on Windows
 
 Open PowerShell in the folder containing this README. The backend uses Node.js. XAMPP supplies MariaDB, shown as **MySQL** in the XAMPP Control Panel.
@@ -24,19 +23,35 @@ npm.cmd run install:all
    DB_NAME=hrms_hadiya_db
    ```
 
-3. From the project folder, run the migration. It creates the database and tables and imports the existing admin account, departments, vacancies, public services, documents, and news.
+3. From the project folder, run the migration. It creates the database and tables, initializes the local data store on a fresh install, and imports existing records.
 
    ```powershell
    npm.cmd run migrate
    ```
 
-4. Start the backend and leave that terminal open.
+4. On a fresh database with no admin account, create the first admin. Enter the sign-in email as the username and choose a unique password in the PowerShell credential prompt.
+
+   ```powershell
+   $firstAdmin = Get-Credential -Message 'Enter the first HRMS admin email and a new password'
+   if ($firstAdmin) {
+       $env:HRMS_INITIAL_ADMIN_EMAIL = $firstAdmin.UserName
+       $env:HRMS_INITIAL_ADMIN_PASSWORD = $firstAdmin.GetNetworkCredential().Password
+       try {
+           npm.cmd run setup:admin
+       } finally {
+           Remove-Item Env:HRMS_INITIAL_ADMIN_EMAIL, Env:HRMS_INITIAL_ADMIN_PASSWORD
+           Remove-Variable firstAdmin
+       }
+   }
+   ```
+
+5. Start the backend and leave that terminal open.
 
    ```powershell
    npm.cmd start
    ```
 
-5. Open the [database connection check](http://localhost:3000/api/health/db) and look for `"connected": true`. To browse the tables, start **Apache** in XAMPP, open [phpMyAdmin](http://localhost/phpmyadmin/), and select your database.
+6. Open the [database connection check](http://localhost:3000/api/health/db) and look for `"connected": true`. To browse the tables, start **Apache** in XAMPP, open [phpMyAdmin](http://localhost/phpmyadmin/), and select your database.
 
 ## Open the portals
 
@@ -48,7 +63,9 @@ Run each command in its own PowerShell terminal from the project folder.
 | Public | `npm.cmd --prefix client run dev -- --port 5174 --strictPort` | [Public portal](http://localhost:5174) |
 | Employee | `npm.cmd --prefix employee run dev -- --strictPort` | [Employee portal](http://localhost:5175) |
 
-Employee registrations, edits, imports, and deletions in the portal update the MariaDB `employees` table. To bring in employees registered with an older version, run `npm.cmd run migrate` once and restart the backend. Open **hrms_hadiya_db → employees → Browse** in phpMyAdmin to see the records. The portals continue to use `server/data/store.json` for their roster and other HR workflows, including payroll.
+Employee registrations, edits, imports, and deletions in the portal update the MariaDB `employees` table. To bring in employees registered with an older version, run `npm.cmd run migrate` once and restart the backend. Open **hrms_hadiya_db → employees → Browse** in phpMyAdmin to see the records.
+
+The backend uses `server/data/store.json` for the roster, applications, payroll, and other HR records. Git ignores `server/data/`. Use private storage for backups of this folder.
 
 ## Sign-in after the update
 
@@ -56,23 +73,4 @@ Start XAMPP MySQL before signing in. The backend automatically creates `applican
 
 On an existing database, run `npm.cmd run migrate:admins` from the project folder, then restart the backend. This upgrades the `admin_users` table and imports the account from `server/data/store.json` once. The existing email and password still work. In phpMyAdmin, open **hrms_hadiya_db → admin_users → Browse** to see the email and `password_hash`. The backend reads admin accounts from MariaDB and saves changes made under **My Account → Login & Security** there.
 
-The backend converts existing employee passwords to hashes on startup. Employees use their individual passwords. For a legacy employee without a password, set a temporary password in the admin employee editor. Use the same hostname (for example, `localhost`) for the portals and the backend so the browser can restore the session.
-=======
-# React + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-# HRMS-F
->>>>>>> origin/main
+The backend converts existing employee passwords to hashes on startup. Employees use their individual passwords. To reset an employee password, enter a new temporary password in the admin employee editor. The employee sets their own password at their next sign-in. Use the same hostname, such as `localhost`, for the portals and the backend so the browser can restore the session.

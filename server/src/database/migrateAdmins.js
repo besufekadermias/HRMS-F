@@ -4,6 +4,30 @@ import bcrypt from 'bcryptjs';
 const migration = 'admin-accounts-from-json';
 const bcryptHash = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
+export async function setupInitialAdmin(connection, { email, password }) {
+  const login = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!login || login.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login)) {
+    throw new Error('Set HRMS_INITIAL_ADMIN_EMAIL to the first admin’s email address.');
+  }
+  if (typeof password !== 'string' || password.length < 8 || bcrypt.truncates(password)) {
+    throw new Error('Set HRMS_INITIAL_ADMIN_PASSWORD to a new password of at least 8 characters and at most 72 bytes.');
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  try {
+    const [result] = await connection.execute(
+      `INSERT INTO admin_users (id, name, email, password_hash, role, password_changed_at)
+       SELECT 'ADM-INITIAL', 'HRMS Administrator', ?, ?, 'Super Admin', ? FROM DUAL
+       WHERE NOT EXISTS (SELECT 1 FROM admin_users)`,
+      [login, passwordHash, new Date().toISOString()],
+    );
+    return result.affectedRows === 1;
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') return false;
+    throw error;
+  }
+}
+
 export async function migrateAdmins(connection) {
   await connection.query(readFileSync(new URL('./admin.sql', import.meta.url), 'utf8'));
   const [columns] = await connection.query('SHOW COLUMNS FROM admin_users');

@@ -12,15 +12,17 @@ describe('DataStore Unit Tests', () => {
     assert.ok(Array.isArray(dataStore.data.documents), 'documents collection exists');
   });
 
-  it('should find employee Tedwodros Kifle by ID', () => {
-    const emp = dataStore.getEmployeeById('T2323');
-    assert.ok(emp, 'Employee T2323 should exist');
-    assert.strictEqual(emp.name, 'Tedwodros Kifle');
+  it('should find an employee by ID', (t) => {
+    const previous = dataStore.data;
+    t.after(() => { dataStore.data = previous; });
+    const employee = { id: 'EMP-TEST', name: 'Example Employee' };
+    dataStore.data = { ...previous, employees: [employee] };
 
-    const user = dataStore.mapToEmployeeUser(emp);
-    assert.ok(user, 'User should be found by login');
-    assert.strictEqual(user.id, 'T2323');
-    assert.strictEqual(user.fullName, 'Tedwodros Kifle');
+    const found = dataStore.getEmployeeById(employee.id);
+    assert.equal(found, employee);
+    const user = dataStore.mapToEmployeeUser(found);
+    assert.equal(user.id, employee.id);
+    assert.equal(user.fullName, employee.name);
   });
 
   it('should correctly calculate attendance today', () => {

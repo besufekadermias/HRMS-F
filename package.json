@@ -8,6 +8,7 @@
     "start": "cd server && npm start",
     "migrate": "cd server && node src/database/migrate.js",
     "migrate:admins": "cd server && node src/database/migrate.js --admins-only",
+    "setup:admin": "cd server && node src/database/migrate.js --admins-only --setup-admin",
     "install:all": "npm ci --prefix server && npm ci --prefix admin && npm ci --prefix client && npm ci --prefix employee"
   }
 }

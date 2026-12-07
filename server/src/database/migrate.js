@@ -5,7 +5,7 @@ import mysql from 'mysql2/promise';
 import 'dotenv/config';
 import { dbConfig } from '../config/db.js';
 import { backfillEmployees } from './employeeTable.js';
-import { migrateAdmins } from './migrateAdmins.js';
+import { migrateAdmins, setupInitialAdmin } from './migrateAdmins.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +53,13 @@ async function runMigration() {
 
     const adminsAdded = await migrateAdmins(connection);
     console.log(`   Imported ${adminsAdded} admin accounts into MariaDB.`);
+    if (process.argv.includes('--setup-admin')) {
+      const created = await setupInitialAdmin(connection, {
+        email: process.env.HRMS_INITIAL_ADMIN_EMAIL,
+        password: process.env.HRMS_INITIAL_ADMIN_PASSWORD,
+      });
+      console.log(created ? 'First admin account created.' : 'An admin account already exists. Manage its password in My Account → Login & Security.');
+    }
     if (process.argv.includes('--admins-only')) return;
 
     // 2. Read and apply schema.sql
@@ -67,9 +74,10 @@ async function runMigration() {
       console.warn('[2/4] schema.sql not found, skipping table definitions.');
     }
 
-    // 3. Seed initial data from store.json if available
+    // 3. Initialize the local store on a new install, then seed MariaDB from it.
     console.log('[3/4] Checking and seeding initial datasets from store.json...');
     const storePath = path.join(__dirname, '../../data/store.json');
+    if (!fs.existsSync(storePath)) await import('./dataStore.js');
     if (fs.existsSync(storePath)) {
       const raw = fs.readFileSync(storePath, 'utf8');
       const store = JSON.parse(raw);

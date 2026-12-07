@@ -18,6 +18,7 @@ export const ROUTES = {
   DEPARTMENT_TEAM: '/head/team',
   DEPARTMENT_TEAM_ADD: '/head/team/add',
   DEPARTMENT_ATTENDANCE: '/head/team-attendance',
+  DEPARTMENT_ENQUIRIES: '/head/enquiries',
   // Head mirrors of regular pages
   HEAD_PROFILE: '/head/profile',
   HEAD_ATTENDANCE: '/head/my-attendance',
@@ -34,6 +35,11 @@ export const ROUTES = {
 
 export const isHeadUser = (user) =>
   user?.role === 'DEPARTMENT_HEAD' || user?.portalRole === 'Head of Department';
+
+export const getEnquiryPath = (notification) =>
+  notification.type === 'enquiry' && notification.ticketId
+    ? `${ROUTES.DEPARTMENT_ENQUIRIES}?ticket=${encodeURIComponent(notification.ticketId)}`
+    : null;
 
 export const resolvePortalPath = (path, user) => {
   if (!path || path === ROUTES.LOGIN) {

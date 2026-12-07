@@ -3,8 +3,13 @@ import { sendError } from '../../utils/apiResponse.js';
 
 function notificationScope(account) {
   const user = dataStore.mapToEmployeeUser(account);
+  const department = user.role === 'DEPARTMENT_HEAD' ? dataStore.getHeadDepartment(account) : undefined;
   return (notification) => {
     if (notification.audience === 'ADMIN') return false;
+    if (notification.category === 'ENQUIRY' || notification.type === 'enquiry') {
+      return Boolean(department && String(notification.targetEmployeeId) === user.id &&
+        dataStore.isDepartmentEnquiry(notification, department, user.id));
+    }
     if (notification.targetEmployeeId) return String(notification.targetEmployeeId) === user.id;
     if (notification.audience === 'DEPARTMENT_HEAD') {
       return user.role === 'DEPARTMENT_HEAD' && (!notification.department ||

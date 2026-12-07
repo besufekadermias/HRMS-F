@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   LayoutDashboard,
   User,
@@ -12,6 +11,7 @@ import {
   Building2,
   Users,
   CalendarCheck,
+  Inbox,
   Bell,
   Lock,
   LogOut,
@@ -128,6 +128,7 @@ export const Sidebar = ({
             {[
               { path: ROUTES.DEPARTMENT_TEAM, label: 'My Team', icon: Users },
               { path: ROUTES.DEPARTMENT_ATTENDANCE, label: 'Team Attendance', icon: CalendarCheck },
+              { path: ROUTES.DEPARTMENT_ENQUIRIES, label: 'Public Enquiries', icon: Inbox },
             ].map((item) => {
               const Icon = item.icon;
               const isActive = item.exact

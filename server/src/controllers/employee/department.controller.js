@@ -5,7 +5,8 @@ import { resolveEmployeeIdFromRequest as resolveEmployeeId } from '../auth/auth.
 
 export const getDepartmentAttendance = (req, res) => {
   const data = dataStore.getDepartmentContext(resolveEmployeeId(req));
-  return res.json(data);
+  const assignedDepartment = dataStore.getHeadDepartment(req.account);
+  return res.json({ ...data, assignedDepartmentName: assignedDepartment?.name ?? null });
 };
 
 export const getDepartmentTeam = (req, res) => {
@@ -16,6 +17,16 @@ export const getDepartmentTeam = (req, res) => {
 export const getDepartmentEmployeeOptions = (req, res) => {
   const data = dataStore.getDepartmentEmployeeOptions(resolveEmployeeId(req));
   return res.json(data);
+};
+
+export const getDepartmentEnquiries = (req, res) => {
+  const department = dataStore.getHeadDepartment(req.account);
+  if (!department) return sendError(res, 'You are not assigned as a department head.', 403);
+
+  const enquiries = dataStore.getEnquiries().filter((enquiry) =>
+    dataStore.isDepartmentEnquiry(enquiry, department, req.account.id)
+  );
+  return res.json({ department: { id: String(department.id), name: department.name }, enquiries });
 };
 
 export const createDepartmentEmployee = async (req, res) => {

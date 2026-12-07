@@ -580,6 +580,32 @@ class DataStore {
     return (this.data.departments || []).find((d) => String(d.id) === String(id));
   }
 
+  getDepartmentByName(name) {
+    const key = departmentNameKey(name);
+    if (!key) return undefined;
+    const matches = this.getDepartments().filter((department) => departmentNameKey(department.name) === key);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  getDepartmentHead(department) {
+    if (employeeIdKey(department.headId)) {
+      const head = this.getEmployeeById(department.headId);
+      return head && belongsToDepartment(head, department) ? head : undefined;
+    }
+
+    const heads = (this.data.employees || []).filter((employee) =>
+      belongsToDepartment(employee, department) && hasHeadRole(employee)
+    );
+    return heads.length === 1 ? heads[0] : undefined;
+  }
+
+  getHeadDepartment(employee) {
+    return this.getDepartments().find((department) =>
+      belongsToDepartment(employee, department) &&
+      employeeIdKey(this.getDepartmentHead(department)?.id) === employeeIdKey(employee.id)
+    );
+  }
+
   getDepartmentEmployees(department) {
     return (this.data.employees || []).filter((employee) => belongsToDepartment(employee, department)).map(publicEmployee);
   }
@@ -674,11 +700,18 @@ class DataStore {
   }
 
   // Enquiries
-  addEnquiry(enquiry) {
-    if (!this.data.enquiries) this.data.enquiries = [];
-    this.data.enquiries.unshift(enquiry);
-    this.save();
-    return enquiry;
+  addEnquiry(enquiry, notification) {
+    return this.saveWithNotification('enquiries', enquiry, notification);
+  }
+
+  isDepartmentEnquiry(enquiry, department, headId) {
+    if (enquiry.departmentId !== undefined) {
+      return enquiry.departmentId !== null && String(enquiry.departmentId) === String(department.id);
+    }
+
+    // Older enquiries recorded the recipient and department name before storing department IDs.
+    return employeeIdKey(enquiry.targetHeadId ?? enquiry.targetEmployeeId) === employeeIdKey(headId) &&
+      this.getDepartmentByName(enquiry.department) === department;
   }
 
   getEnquiryByTicket(ticketId) {
@@ -1787,6 +1820,7 @@ class DataStore {
       audience: notifData.audience || 'ALL',
       ...(notifData.targetEmployeeId ? { targetEmployeeId: String(notifData.targetEmployeeId) } : {}),
       ...(notifData.department ? { department: notifData.department } : {}),
+      ...(notifData.departmentId != null ? { departmentId: String(notifData.departmentId) } : {}),
       ...(notifData.ticketId ? { ticketId: notifData.ticketId } : {}),
       timestamp: now,
       createdAt: now,

@@ -16,6 +16,11 @@ export async function loadDepartmentTeam(signal) {
   return data;
 }
 
+export async function loadDepartmentEnquiries(signal) {
+  const { data } = await api.get('/employee/department/enquiries', { signal });
+  return data;
+}
+
 export async function loadDepartmentEmployeeOptions(signal) {
   const { data } = await api.get(withEmployeeQuery('/employee/department/employee-options'), { signal });
   return data;

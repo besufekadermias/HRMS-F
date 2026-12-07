@@ -5,6 +5,7 @@ import {
   getDepartmentAttendance,
   getDepartmentTeam,
   getDepartmentEmployeeOptions,
+  getDepartmentEnquiries,
   createDepartmentEmployee,
 } from '../../controllers/employee/department.controller.js';
 
@@ -20,6 +21,7 @@ router.use((req, res, next) => {
 router.get('/attendance', getDepartmentAttendance);
 router.get('/team', getDepartmentTeam);
 router.get('/employee-options', getDepartmentEmployeeOptions);
+router.get('/enquiries', getDepartmentEnquiries);
 router.post('/employees', createDepartmentEmployee);
 
 export default router;

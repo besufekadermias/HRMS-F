@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Users,
@@ -40,23 +40,21 @@ export default function DepartmentDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await loadDepartmentAttendance();
-      setData(res);
-      setError('');
-    } catch (err) {
-      setError(err.message || 'Unable to load department dashboard.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    const controller = new AbortController();
+    loadDepartmentAttendance(controller.signal).then((res) => {
+      if (controller.signal.aborted) return;
+      setData(res);
+      setError('');
+    }).catch((err) => {
+      if (!controller.signal.aborted) setError(err.message || 'Unable to load department dashboard.');
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [refreshVersion]);
 
   const employees = data?.employees || [];
   const records = data?.records || [];
@@ -96,6 +94,7 @@ export default function DepartmentDashboard() {
   ];
 
   const firstName = (user?.fullName || user?.name || 'Head').split(' ')[0];
+  const departmentName = error ? null : data?.assignedDepartmentName;
 
   return (
     <PageContainer className="space-y-5 w-full">
@@ -117,15 +116,21 @@ export default function DepartmentDashboard() {
               <p className="mt-2 text-[13px] leading-relaxed text-[#516d63]">
                 Welcome back, {firstName}. Here is your team’s latest recorded activity.
               </p>
-              <p className="mt-3 text-[12px] font-semibold text-[#0d6b52]">
-                {data?.department?.name || user?.department}
-              </p>
+              <dl className="mt-4 inline-flex max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-[#c1e8df] bg-[#e5f4ec] px-3.5 py-2.5">
+                <dt className="text-xs font-medium text-[#516d63]">Your department</dt>
+                <dd className="text-sm font-bold text-[#0a4738] [overflow-wrap:anywhere]">
+                  {departmentName || (loading ? 'Loading…' : error ? 'Unavailable' : 'No department assigned')}
+                </dd>
+              </dl>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 self-stretch sm:self-end">
               <button
                 type="button"
-                onClick={refresh}
+                onClick={() => {
+                  setLoading(true);
+                  setRefreshVersion((version) => version + 1);
+                }}
                 disabled={loading}
                 className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d8e5df] bg-white px-3.5 text-[12px] font-semibold text-[#516d63] hover:bg-[#f4faf7] disabled:opacity-50 cursor-pointer"
               >

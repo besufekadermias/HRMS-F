@@ -23,10 +23,18 @@ const MILESTONE_TYPES = [
   { value: 'AWARD_MILESTONE', label: 'Achievement Milestone', badge: 'bg-[#fff5bf] text-[#8d5700]' },
 ];
 
-export const CareerTracking = () => {
+const emptyGradeLabels = {
+  loading: 'Loading job grades…',
+  ready: 'No grades available',
+  unavailable: 'Could not load job grades',
+  stale: 'Could not refresh job grades',
+};
+
+export const CareerTracking = ({ onNavigate }) => {
   const storeMilestones = useAdminStore((state) => state.careerMilestones) || [];
   const employees = useAdminStore((state) => state.employees) || [];
-  const grades = useAdminStore((state) => state.grades) || [];
+  const grades = useAdminStore((state) => state.grades);
+  const gradeStatus = useAdminStore((state) => state.gradeStatus);
   const addCareerMilestone = useAdminStore((state) => state.addCareerMilestone);
   const cancelCareerMilestone = useAdminStore((state) => state.cancelCareerMilestone);
 
@@ -390,15 +398,25 @@ export const CareerTracking = () => {
                 <select
                   id="career-new-grade"
                   required
+                  disabled={!grades.length}
                   value={selectedGrade?.name ?? ''}
                   onChange={(e) => setFormData({ ...formData, newGrade: e.target.value })}
                   className="w-full h-10 px-3 border border-[#d6e4e8] rounded-lg text-xs bg-white text-[#092a32] focus:outline-none focus:border-[#087f6d]"
                 >
-                  <option value="" disabled>{grades.length ? 'Choose a grade…' : 'No grades available'}</option>
+                  <option value="" disabled>{grades.length ? 'Choose a grade…' : emptyGradeLabels[gradeStatus]}</option>
                   {grades.map((grade) => (
                     <option key={grade.id} value={grade.name}>{grade.name}</option>
                   ))}
                 </select>
+                {!grades.length && gradeStatus === 'ready' && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/grades')}
+                    className="mt-1.5 text-xs font-semibold text-[#087f6d] hover:underline"
+                  >
+                    Open Job Grades
+                  </button>
+                )}
               </div>
             </div>
 

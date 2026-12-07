@@ -28,51 +28,12 @@ export const Notifications = ({ onNavigate }) => {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Default notifications mock if store is empty
-  const defaultNotifications = useMemo(() => {
-    if (storeNotifications.length > 0) return storeNotifications;
-    return [
-      {
-        id: 'NOTIF-01',
-        title: 'New Annual Leave Request Awaiting Action',
-        message: 'Tesfaye Alemayew (5601) has submitted a request for 7 days annual leave.',
-        category: 'LEAVE',
-        date: '2026-11-23 08:30 AM',
-        read: false,
-      },
-      {
-        id: 'NOTIF-02',
-        title: 'Late Clock-in Detected',
-        message: 'Tsedeke Wondimu (2121) clocked in at 08:42 AM (27 minutes past grace limit).',
-        category: 'ATTENDANCE',
-        date: '2026-11-23 08:45 AM',
-        read: false,
-      },
-      {
-        id: 'NOTIF-03',
-        title: 'Department Circular Published',
-        message: 'Upcoming National Holiday Schedule - Ethiopian Calendar notice has been posted.',
-        category: 'ANNOUNCEMENT',
-        date: '2026-11-18 10:15 AM',
-        read: true,
-      },
-      {
-        id: 'NOTIF-04',
-        title: 'Candidate Application Received',
-        message: 'New candidate submission for Senior Cloud Systems Architect (Ref: JOB-901).',
-        category: 'RECRUITMENT',
-        date: '2026-11-16 02:20 PM',
-        read: true,
-      },
-    ];
-  }, [storeNotifications]);
-
-  const unreadCount = defaultNotifications.filter((n) => !n.read).length;
-  const reviewCount = defaultNotifications.filter((n) => n.category === 'LEAVE' || n.category === 'RECRUITMENT').length;
+  const unreadCount = storeNotifications.filter((n) => !n.read).length;
+  const reviewCount = storeNotifications.filter((n) => n.category === 'LEAVE' || n.category === 'RECRUITMENT').length;
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    return defaultNotifications.filter((n) => {
+    return storeNotifications.filter((n) => {
       const matchesSearch =
         !q ||
         n.title?.toLowerCase().includes(q) ||
@@ -85,7 +46,7 @@ export const Notifications = ({ onNavigate }) => {
 
       return matchesSearch && matchesCat && matchesStatus;
     });
-  }, [defaultNotifications, search, categoryFilter, statusFilter]);
+  }, [storeNotifications, search, categoryFilter, statusFilter]);
 
   const getCategoryIcon = (cat) => {
     switch (cat) {
@@ -154,7 +115,7 @@ export const Notifications = ({ onNavigate }) => {
           </span>
           <div>
             <span className="text-[11px] font-medium text-[#5c768a]">Total notifications</span>
-            <p className="text-2xl font-bold text-[#092a32] tracking-tight">{defaultNotifications.length}</p>
+            <p className="text-2xl font-bold text-[#092a32] tracking-tight">{storeNotifications.length}</p>
           </div>
         </Card>
 
@@ -232,7 +193,7 @@ export const Notifications = ({ onNavigate }) => {
         </div>
 
         <p className="text-[11px] text-[#628097] mb-3">
-          Showing {filtered.length} of {defaultNotifications.length} notifications
+          Showing {filtered.length} of {storeNotifications.length} notifications
         </p>
 
         {/* Notifications List */}

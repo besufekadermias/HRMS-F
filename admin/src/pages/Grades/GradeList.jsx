@@ -22,8 +22,16 @@ import ConfirmationModal from '../../components/common/ConfirmationModal';
 import useAdminStore from '../../store';
 import { formatCurrency } from '../../utils/formatters/formatCurrency';
 
+const emptyGradeMessages = {
+  loading: 'Loading job grades…',
+  ready: 'No job grades have been added. Use Add Job Grade to create one.',
+  unavailable: 'Could not load job grades.',
+  stale: 'Could not refresh job grades.',
+};
+
 export const GradeList = ({ onNavigate }) => {
-  const storeGrades = useAdminStore((state) => state.grades) || [];
+  const grades = useAdminStore((state) => state.grades);
+  const gradeStatus = useAdminStore((state) => state.gradeStatus);
   const employees = useAdminStore((state) => state.employees) || [];
   const addGrade = useAdminStore((state) => state.addGrade);
   const updateGrade = useAdminStore((state) => state.updateGrade);
@@ -39,21 +47,9 @@ export const GradeList = ({ onNavigate }) => {
   const [deletingGrade, setDeletingGrade] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Default grades if empty
-  const defaultGrades = useMemo(() => {
-    if (storeGrades.length > 0) return storeGrades;
-    return [
-      { id: '1', name: 'Junior IT Officer', salary: 8500 },
-      { id: '2', name: 'Software Engineer', salary: 16500 },
-      { id: '3', name: 'Senior Systems Administrator', salary: 22000 },
-      { id: '4', name: 'Lead Cloud Architect', salary: 28500 },
-      { id: '5', name: 'Director of IT Services', salary: 38500 },
-    ];
-  }, [storeGrades]);
-
   // Enrich grades with staff counts
   const enrichedRows = useMemo(() => {
-    return defaultGrades.map((g) => {
+    return grades.map((g) => {
       const count = employees.filter((e) => {
         const empGrade = e.grade || e.salaryGrade || '';
         return (
@@ -66,7 +62,7 @@ export const GradeList = ({ onNavigate }) => {
         staffCount: count,
       };
     });
-  }, [defaultGrades, employees]);
+  }, [grades, employees]);
 
   const assignedCount = enrichedRows.reduce((sum, g) => sum + g.staffCount, 0);
   const salaries = enrichedRows.map((g) => Number(g.salary) || 0).filter((s) => s > 0);
@@ -336,7 +332,7 @@ export const GradeList = ({ onNavigate }) => {
               {visibleRows.length === 0 && (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-[#628097]">
-                    No job grades match your search.
+                    {grades.length ? 'No job grades match your search.' : emptyGradeMessages[gradeStatus]}
                   </td>
                 </tr>
               )}

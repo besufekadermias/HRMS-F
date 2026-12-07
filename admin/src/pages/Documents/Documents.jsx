@@ -84,46 +84,9 @@ export const Documents = () => {
     reader.readAsDataURL(file);
   };
 
-  // Default mock documents if store is empty
-  const defaultDocuments = useMemo(() => {
-    if (storeDocuments.length > 0) return storeDocuments;
-    return [
-      {
-        id: 'DOC-01',
-        title: 'Hadiya Regional Civil Service Commission Regulations & Code',
-        category: 'Statutory Directives',
-        audience: 'Public & Staff',
-        fileType: 'PDF',
-        fileSize: '2.4 MB',
-        date: '2026-11-12',
-        description: 'Comprehensive civil personnel governance and regional administrative directives.',
-      },
-      {
-        id: 'DOC-02',
-        title: 'Information Security & Data Protection Policy v3.2',
-        category: 'IT Standards',
-        audience: 'Internal Employees',
-        fileType: 'PDF',
-        fileSize: '1.2 MB',
-        date: '2026-10-25',
-        description: 'Mandatory network access and workstation data security compliance guidelines.',
-      },
-      {
-        id: 'DOC-03',
-        title: 'Departmental Procurement & Budgeting Manual',
-        category: 'Finance Guidelines',
-        audience: 'Department Heads',
-        fileType: 'PDF',
-        fileSize: '3.1 MB',
-        date: '2026-09-18',
-        description: 'Operating framework for hardware procurement, vendor bidding, and asset lifecycle tracking.',
-      },
-    ];
-  }, [storeDocuments]);
-
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    return defaultDocuments.filter((d) => {
+    return storeDocuments.filter((d) => {
       const matchesSearch =
         !q ||
         d.title?.toLowerCase().includes(q) ||
@@ -132,7 +95,7 @@ export const Documents = () => {
       const matchesAudience = !audienceFilter || d.audience === audienceFilter;
       return matchesSearch && matchesAudience;
     });
-  }, [defaultDocuments, search, audienceFilter]);
+  }, [storeDocuments, search, audienceFilter]);
 
   // Pagination
   const totalItems = filtered.length;
@@ -251,7 +214,7 @@ export const Documents = () => {
             </p>
           </div>
           <span className="text-xs text-[#628097] font-medium">
-            {filtered.length} of {defaultDocuments.length} documents
+            {filtered.length} of {storeDocuments.length} documents
           </span>
         </div>
 

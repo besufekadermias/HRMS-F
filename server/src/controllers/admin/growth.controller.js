@@ -4,8 +4,8 @@ import { dateInEastAfrica, isDateOnly } from '../../utils/leaveDates.js';
 import { submissionError } from '../../utils/employeeSubmission.js';
 
 // --- REWARDS & RECOGNITIONS ---
-export const getRewards = (req, res) => {
-  const rewards = dataStore.getRewards();
+export const getRewards = async (_req, res) => {
+  const rewards = await dataStore.withSnapshot(() => dataStore.getRewards(), { refreshGrowth: true });
   return sendSuccess(res, rewards, 'Rewards and recognitions retrieved.');
 };
 
@@ -16,22 +16,25 @@ export const createReward = async (req, res) => {
     return sendError(res, 'employeeId and awardTitle are required.', 400);
   }
 
-  const employee = dataStore.getEmployeeById(employeeId);
-  const reward = await dataStore.change(() => dataStore.addReward({
-    employeeId,
-    employeeName: employee ? employee.name : 'Staff Member',
-    department: employee ? employee.department : 'General IT',
-    awardTitle: resolvedTitle,
-    category,
-    dateGranted: dateGranted || date,
-    citation: citation || description,
-  }));
+  const reward = await dataStore.change(() => {
+    const employee = dataStore.getEmployeeById(employeeId);
+    if (!employee) throw submissionError('Employee not found.', 404);
+    return dataStore.addReward({
+      employeeId: employee.id,
+      employeeName: employee.name,
+      department: employee.department,
+      awardTitle: resolvedTitle,
+      category,
+      dateGranted: dateGranted || date,
+      citation: citation || description,
+    });
+  }, { refreshGrowth: true });
 
   return sendSuccess(res, reward, 'Reward granted successfully.', 201);
 };
 
 export const deleteReward = async (req, res) => {
-  const deleted = await dataStore.change(() => dataStore.deleteReward(req.params.id));
+  const deleted = await dataStore.change(() => dataStore.deleteReward(req.params.id), { refreshGrowth: true });
   if (!deleted) {
     return sendError(res, `Reward "${req.params.id}" not found.`, 404);
   }
@@ -39,8 +42,8 @@ export const deleteReward = async (req, res) => {
 };
 
 // --- DISCIPLINE & PENALTIES ---
-export const getDiscipline = (req, res) => {
-  const discipline = dataStore.getDiscipline();
+export const getDiscipline = async (_req, res) => {
+  const discipline = await dataStore.withSnapshot(() => dataStore.getDiscipline(), { refreshGrowth: true });
   return sendSuccess(res, discipline, 'Disciplinary records retrieved.');
 };
 
@@ -52,23 +55,26 @@ export const createDiscipline = async (req, res) => {
     return sendError(res, 'employeeId, offence, and penaltyType are required.', 400);
   }
 
-  const employee = dataStore.getEmployeeById(employeeId);
-  const dis = await dataStore.change(() => dataStore.addDiscipline({
-    employeeId,
-    employeeName: employee ? employee.name : 'Staff Member',
-    department: employee ? employee.department : 'General IT',
-    offence: resolvedOffence,
-    penaltyType: resolvedPenalty,
-    actionDate: actionDate || date,
-    notes: notes || description,
-    status,
-  }));
+  const dis = await dataStore.change(() => {
+    const employee = dataStore.getEmployeeById(employeeId);
+    if (!employee) throw submissionError('Employee not found.', 404);
+    return dataStore.addDiscipline({
+      employeeId: employee.id,
+      employeeName: employee.name,
+      department: employee.department,
+      offence: resolvedOffence,
+      penaltyType: resolvedPenalty,
+      actionDate: actionDate || date,
+      notes: notes || description,
+      status,
+    });
+  }, { refreshGrowth: true });
 
   return sendSuccess(res, dis, 'Disciplinary action recorded.', 201);
 };
 
 export const deleteDiscipline = async (req, res) => {
-  const deleted = await dataStore.change(() => dataStore.deleteDiscipline(req.params.id));
+  const deleted = await dataStore.change(() => dataStore.deleteDiscipline(req.params.id), { refreshGrowth: true });
   if (!deleted) {
     return sendError(res, `Disciplinary record "${req.params.id}" not found.`, 404);
   }

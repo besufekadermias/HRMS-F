@@ -454,17 +454,17 @@ class DataStore {
     else this.#defaults = data;
   }
 
-  async withSnapshot(work) {
-    const data = await readPortalRecords();
+  async withSnapshot(work, options) {
+    const data = await readPortalRecords(options);
     return scope.run({ data }, work);
   }
 
-  change(work) {
+  change(work, options) {
     return changePortalRecords(async (data, connection) => {
       const draft = { data, writable: true };
       const result = await scope.run(draft, () => work(connection));
       return { result, data: draft.data };
-    });
+    }, options);
   }
 
   save() {

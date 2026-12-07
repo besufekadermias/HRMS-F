@@ -2,6 +2,13 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import api from '../services/api/api';
 
+// These lists are loaded from MariaDB after sign-in.
+const serverLists = [
+  'departments', 'employees', 'grades', 'careerMilestones', 'rewards', 'disciplinaryActions',
+  'announcements', 'reports', 'documents', 'services', 'leaveRequests', 'attendanceRecords',
+  'payrollRuns', 'jobs', 'applicants', 'notifications',
+];
+
 let hydratingUser;
 const refreshedStatus = (previous, received) => {
   if (received) return 'ready';
@@ -38,157 +45,6 @@ function applyWorkforceChanges(employees, departments, changes) {
   };
 }
 
-const initialDepartments = [
-  { id: 5, name: 'Cybersecurity & Quality Assurance', code: 'CQA', headId: '2121', status: 'Active' },
-  { id: 4, name: 'Database & Cloud Administration', code: 'DCA', headId: 'Epy123', status: 'Active' },
-  { id: 1, name: 'Hadiya Science Information Technology', code: 'HSIT', headId: 'HD-IT-001', status: 'Active' },
-  { id: 3, name: 'Network & Infrastructure', code: 'NET', headId: '', status: 'Active' },
-  { id: 11, name: 'Software Engineering', code: 'SWE', headId: '', status: 'Active' },
-];
-
-const initialEmployees = [
-  {
-    id: 'HD-IT-001',
-    firstName: 'Sisay',
-    lastName: 'Kebede',
-    name: 'Sisay Kebede',
-    email: 'emp001',
-    phone: '+251 95 567 8901',
-    department: 'Hadiya Science Information Technology',
-    departmentId: 1,
-    designation: 'IT Director & Systems Lead',
-    qualification: 'MSc in Computer Science',
-    grade: 'Grade III (Senior)',
-    employmentType: 'Permanent',
-    status: 'Active',
-    joinDate: '2022-01-13',
-    hiredDate: '2022-01-13',
-    salary: 16500,
-    basicSalary: 16500,
-    portalRole: 'Head of Department',
-  },
-  {
-    id: '2121',
-    firstName: 'Tsedeke',
-    lastName: 'Wondimu',
-    name: 'Tsedeke Wondimu',
-    email: 'Tesfaye',
-    phone: '+251 94 456 7890',
-    department: 'Cybersecurity & Quality Assurance',
-    departmentId: 5,
-    designation: 'Quality Assurance Officer',
-    qualification: 'BCS',
-    grade: 'Grade IV',
-    employmentType: 'Permanent',
-    status: 'Active',
-    joinDate: '2026-10-22',
-    hiredDate: '2026-10-22',
-    salary: 24000,
-    basicSalary: 24000,
-    portalRole: 'Employee',
-  },
-  {
-    id: '5601',
-    firstName: 'Tesfaye',
-    lastName: 'Alemayew',
-    name: 'Tesfaye Alemayew',
-    email: 'alemayeh150@gmail.com',
-    phone: '+251 93 345 6789',
-    department: 'Software Engineering',
-    departmentId: 11,
-    designation: 'Senior Software Engineer',
-    qualification: 'BCS',
-    grade: 'Grade IV',
-    employmentType: 'Permanent',
-    status: 'Active',
-    joinDate: '2026-10-21',
-    hiredDate: '2026-10-21',
-    salary: 24000,
-    basicSalary: 24000,
-    portalRole: 'Employee',
-  },
-  {
-    id: 'Epy123',
-    firstName: 'Besufekad',
-    lastName: 'Ermias',
-    name: 'Besufekad Ermias',
-    email: 'babi',
-    phone: '+251 91 123 4567',
-    department: 'Database & Cloud Administration',
-    departmentId: 4,
-    designation: 'Database & Cloud Administrator',
-    qualification: 'Diploma',
-    grade: 'Grade II (Associate)',
-    employmentType: 'Permanent',
-    status: 'Active',
-    joinDate: '2026-10-30',
-    hiredDate: '2026-10-30',
-    salary: 11200,
-    basicSalary: 11200,
-    portalRole: 'HR Manager',
-  },
-  {
-    id: 'T2323',
-    firstName: 'Tedwodros',
-    lastName: 'Kifle',
-    name: 'Tedwodros Kifle',
-    email: 'tiblet',
-    phone: '+251 92 234 5678',
-    department: 'Cybersecurity & Quality Assurance',
-    departmentId: 5,
-    designation: 'Cybersecurity Analyst',
-    qualification: 'Bcs',
-    grade: 'Grade II (Associate)',
-    employmentType: 'Permanent',
-    status: 'Active',
-    joinDate: '2026-10-24',
-    hiredDate: '2026-10-24',
-    salary: 11200,
-    basicSalary: 11200,
-    portalRole: 'Employee',
-  },
-];
-
-const initialGrades = [
-  { id: 'GR-1', name: 'Executive-I', code: 'EX-1', salary: 24500, category: 'Executive', staffCount: 1 },
-  { id: 'GR-2', name: 'Executive-II', code: 'EX-2', salary: 22000, category: 'Executive', staffCount: 1 },
-  { id: 'GR-3', name: 'Senior-I', code: 'SR-1', salary: 15800, category: 'Technical Specialist', staffCount: 1 },
-  { id: 'GR-4', name: 'Senior-II', code: 'SR-2', salary: 18200, category: 'Technical Specialist', staffCount: 1 },
-  { id: 'GR-5', name: 'Managerial-I', code: 'MG-1', salary: 16500, category: 'Operations & Management', staffCount: 1 },
-  { id: 'GR-6', name: 'Standard Professional', code: 'SP-1', salary: 11200, category: 'Civil Service', staffCount: 0 },
-];
-
-
-const initialRewards = [
-  { id: 'REW-1', employeeId: 'EMP-1001', employeeName: 'Michael Chen', department: 'Database & Cloud Systems', title: 'Institutional Innovation Award', category: 'Innovation', date: '2026-10-20', description: 'Led successful modernization and zero-downtime database migration.' },
-  { id: 'REW-2', employeeId: 'EMP-1003', employeeName: 'Abebe Kebede', department: 'Systems Engineering & Security', title: 'Cybersecurity Excellence Recognition', category: 'Excellence', date: '2026-09-15', description: 'Zero incidents in institutional security audits for two consecutive cycles.' },
-];
-
-const initialDiscipline = [
-  { id: 'DIS-1', employeeId: 'EMP-1004', employeeName: 'Almaz Tadesse', department: 'Administration & HR Services', violation: 'Late filing of quarterly audit report', sanction: 'Formal Written Warning', date: '2026-08-10', status: 'Resolved' },
-];
-
-const initialAnnouncements = [
-  { id: 'ANN-1', title: 'Official Launch of the Hadiya Science HRMS Admin Command Center', category: 'General', author: 'Besufekad Ermias', audience: 'All Departments', date: '2026-11-01', message: 'The integrated human resource management portal is live for civil workforce logistics and payroll.' },
-  { id: 'ANN-2', title: 'Annual Performance Appraisal Cycle 2026-Q4', category: 'HR Operations', author: 'HR Department', audience: 'Department Heads & Supervisors', date: '2026-11-15', message: 'All department heads must finalize and submit employee performance evaluations by Dec 15.' },
-];
-
-const initialReports = [
-  { id: 'REP-101', title: 'Q3 Personnel Payroll & Deductions Summary', category: 'Payroll & Finance', submittedBy: 'Dawit Mengistu', date: '2026-11-18', status: 'Approved', fileSize: '1.4 MB' },
-  { id: 'REP-102', title: 'Annual Civil Service Workforce Distribution Analysis', category: 'Workforce', submittedBy: 'Almaz Tadesse', date: '2026-11-20', status: 'Published', fileSize: '2.8 MB' },
-];
-
-const initialDocuments = [
-  { id: 'DOC-1', title: 'Institutional IT Security Policy & Compliance Standards 2026', category: 'Directives', audience: 'Public & Staff', fileType: 'PDF', fileSize: '3.2 MB', publishedDate: '2026-10-05' },
-  { id: 'DOC-2', title: 'Civil Service Human Resource Guideline & Leave Regulations', category: 'Regulations', audience: 'All Personnel', fileType: 'PDF', fileSize: '1.8 MB', publishedDate: '2026-09-12' },
-];
-
-const initialServices = [
-  { id: 'SRV-1', name: 'Government Cloud Infrastructure Provisioning', type: 'INFRASTRUCTURE', audience: 'Public Institutions', status: 'Published', description: 'Managed virtual machines and secure database instances for public sector agencies.' },
-  { id: 'SRV-2', name: 'Advanced Cybersecurity Awareness & Readiness Workshop', type: 'TRAINING', audience: 'Civil Servants', status: 'Published', description: 'Quarterly training program in phishing defense, endpoint security, and compliance.' },
-  { id: 'SRV-3', name: 'Public Digital Identity & Authentication Gateway', type: 'INTEGRATION', audience: 'Developers & Agencies', status: 'Published', description: 'Standardized OAuth2/OIDC integration API for civil authority verification.' },
-];
-
 const initialLeaveSettings = {
   defaultEntitlement: 90,
   maxBalance: 90,
@@ -196,45 +52,6 @@ const initialLeaveSettings = {
   noticeDays: 0,
   requireRejectionReason: true,
 };
-
-const initialLeaveRequests = [
-  {
-    id: "LV-001",
-    employeeId: "5601",
-    employeeName: "Tesfaye Alemayew",
-    name: "Tesfaye Alemayew",
-    department: "Software Engineering",
-    startDate: "2026-10-31",
-    endDate: "2026-11-06",
-    daysRequested: 7,
-    reason: "Official annual leave",
-    status: "APPROVED",
-  },
-  {
-    id: "LV-002",
-    employeeId: "Epy123",
-    employeeName: "Besufekad Ermias",
-    name: "Besufekad Ermias",
-    department: "Database & Cloud Administration",
-    startDate: "2026-11-30",
-    endDate: "2026-12-29",
-    daysRequested: 30,
-    reason: "Official annual leave",
-    status: "REJECTED",
-  },
-  {
-    id: "LV-003",
-    employeeId: "T2323",
-    employeeName: "Tedwodros Kifle",
-    name: "Tedwodros Kifle",
-    department: "Cybersecurity & Quality Assurance",
-    startDate: "2026-10-29",
-    endDate: "2026-11-27",
-    daysRequested: 30,
-    reason: "Official annual leave",
-    status: "APPROVED",
-  },
-];
 
 const initialLeaveBalances = [
   { employeeId: "5601", yearStart: "2026-09-11", accrued: 90, used: 7, remaining: 83 },
@@ -252,9 +69,15 @@ export const useAdminStore = create(
       payrollStatus: 'loading',
       setAdminUser: (adminUser) => set((state) => state.adminUser?.id === adminUser?.id
         ? { adminUser }
-        : { adminUser, dashboardStatus: 'loading', payrollStatus: 'loading', payrollRuns: [], careerMilestones: [] }),
+        : {
+          adminUser,
+          dashboardStatus: 'loading',
+          payrollStatus: 'loading',
+          ...Object.fromEntries(serverLists.map((key) => [key, []])),
+          gradeStatus: 'loading',
+        }),
 
-      departments: initialDepartments,
+      departments: [],
       departmentChanges: [],
       addDepartment: async (dept) => {
         const { data: created } = await api.post('/admin/departments', dept);
@@ -306,7 +129,7 @@ export const useAdminStore = create(
         syncAdminApi(`/departments/${id}`, 'DELETE');
       },
 
-      employees: initialEmployees,
+      employees: [],
       addEmployee: async (emp) => {
         const { data: created, metadata } = await api.post('/admin/employees', emp);
         const change = created.department
@@ -359,7 +182,8 @@ export const useAdminStore = create(
         return data.importedCount;
       },
 
-      grades: initialGrades,
+      grades: [],
+      gradeStatus: 'loading',
       addGrade: async (grade) => {
         const { data: created } = await api.post('/admin/grades', grade);
         set((state) => ({ grades: [...state.grades, created] }));
@@ -383,27 +207,29 @@ export const useAdminStore = create(
         set((state) => ({ careerMilestones: state.careerMilestones.map((record) => record.id === id ? data : record) }));
       },
 
-      rewards: initialRewards,
-      addReward: (rew) => {
-        set((state) => ({ rewards: [rew, ...state.rewards] }));
-        syncAdminApi('/growth/rewards', 'POST', rew);
+      rewards: [],
+      addReward: async (reward) => {
+        const { data } = await api.post('/admin/growth/rewards', reward);
+        set((state) => ({ rewards: [data, ...state.rewards.filter((record) => record.id !== data.id)] }));
+        return data;
       },
-      deleteReward: (id) => {
-        set((state) => ({ rewards: state.rewards.filter((r) => r.id !== id) }));
-        syncAdminApi(`/growth/rewards/${id}`, 'DELETE');
-      },
-
-      disciplinaryActions: initialDiscipline,
-      addDisciplinaryAction: (action) => {
-        set((state) => ({ disciplinaryActions: [action, ...state.disciplinaryActions] }));
-        syncAdminApi('/growth/discipline', 'POST', action);
-      },
-      deleteDisciplinaryAction: (id) => {
-        set((state) => ({ disciplinaryActions: state.disciplinaryActions.filter((d) => d.id !== id) }));
-        syncAdminApi(`/growth/discipline/${id}`, 'DELETE');
+      deleteReward: async (id) => {
+        await api.delete(`/admin/growth/rewards/${encodeURIComponent(id)}`);
+        set((state) => ({ rewards: state.rewards.filter((record) => String(record.id) !== String(id)) }));
       },
 
-      announcements: initialAnnouncements,
+      disciplinaryActions: [],
+      addDisciplinaryAction: async (action) => {
+        const { data } = await api.post('/admin/growth/discipline', action);
+        set((state) => ({ disciplinaryActions: [data, ...state.disciplinaryActions.filter((record) => record.id !== data.id)] }));
+        return data;
+      },
+      deleteDisciplinaryAction: async (id) => {
+        await api.delete(`/admin/growth/discipline/${encodeURIComponent(id)}`);
+        set((state) => ({ disciplinaryActions: state.disciplinaryActions.filter((record) => String(record.id) !== String(id)) }));
+      },
+
+      announcements: [],
       addAnnouncement: async (ann) => {
         const { data: created } = await api.post('/admin/communications/announcements', {
           title: ann.title,
@@ -421,8 +247,8 @@ export const useAdminStore = create(
         set((state) => ({ announcements: state.announcements.filter((a) => String(a.id) !== String(id)) }));
       },
 
-      reports: initialReports,
-      documents: initialDocuments,
+      reports: [],
+      documents: [],
       addDocument: async (doc) => {
         const { data } = await api.post('/admin/communications/documents', doc);
         set((state) => ({ documents: [data, ...state.documents] }));
@@ -433,7 +259,7 @@ export const useAdminStore = create(
         syncAdminApi(`/communications/documents/${id}`, 'DELETE');
       },
 
-      services: initialServices,
+      services: [],
       addService: (srv) => {
         set((state) => ({ services: [srv, ...state.services] }));
         syncAdminApi('/communications/services', 'POST', srv);
@@ -444,7 +270,7 @@ export const useAdminStore = create(
       },
 
       leaveSettings: initialLeaveSettings,
-      leaveRequests: initialLeaveRequests,
+      leaveRequests: [],
       leaveBalances: initialLeaveBalances,
       addLeaveRequest: (leave) => {
         const created = { ...leave, id: `LV-${Math.floor(100 + Math.random() * 900)}` };
@@ -465,11 +291,7 @@ export const useAdminStore = create(
         leaveBalances: state.leaveBalances.map((b) => b.employeeId === employeeId ? { ...b, accrued: Number(accrued), remaining: Number(accrued) - b.used, reason } : b)
       })),
 
-      attendanceRecords: [
-        { id: 'att-1', employeeId: 'EMP-1001', name: 'Dr. Michael Chen', department: 'Database & Cloud Systems', date: '2026-11-23', checkIn: '08:24 AM', checkOut: '05:12 PM', status: 'present', hoursWorked: 8.8 },
-        { id: 'att-2', employeeId: 'EMP-1002', name: 'Sarah Jenkins', department: 'IT Infrastructure & Operations', date: '2026-11-23', checkIn: '08:42 AM', checkOut: '05:00 PM', status: 'present', hoursWorked: 8.3 },
-        { id: 'att-3', employeeId: 'EMP-1003', name: 'Abebe Kebede', department: 'Systems Engineering & Security', date: '2026-11-23', checkIn: '08:15 AM', checkOut: '05:02 PM', status: 'present', hoursWorked: 8.8 },
-      ],
+      attendanceRecords: [],
 
       payroll: [
         { id: 'PAY-8801', employeeId: 'EMP-1001', name: 'Michael Chen', department: 'Database & Cloud Systems', basicSalary: 24500, allowances: 2500, deductions: 2200, netSalary: 24800, status: 'processed', paymentDate: '2026-11-25' },
@@ -522,58 +344,7 @@ export const useAdminStore = create(
         deductions: (state.deductions || []).filter((d) => d.id !== id),
       })),
 
-      jobs: [
-        {
-          id: 'JOB-005',
-          title: 'Senior Software Engineer',
-          department: 'Software Engineering',
-          departmentId: 'dept-swe',
-          deadline: '2026-11-05',
-          status: 'OPEN',
-          description: 'Design, build, and maintain software systems. Support code reviews and mentor developers.',
-          applicantCount: 0,
-        },
-        {
-          id: 'JOB-004',
-          title: 'Full Stack Developer',
-          department: 'Software Engineering',
-          departmentId: 'dept-swe',
-          deadline: '2026-10-28',
-          status: 'OPEN',
-          description: 'Build accessible web applications and maintain backend services and databases.',
-          applicantCount: 0,
-        },
-        {
-          id: 'JOB-003',
-          title: 'Cybersecurity Officer',
-          department: 'Cybersecurity & Quality Assurance',
-          departmentId: 'dept-cqa',
-          deadline: '2026-10-20',
-          status: 'OPEN',
-          description: 'Implement security policies, vulnerability auditing, and incident response.',
-          applicantCount: 1,
-        },
-        {
-          id: 'JOB-002',
-          title: 'Network Infrastructure Administrator',
-          department: 'Network & Infrastructure',
-          departmentId: 'dept-net',
-          deadline: '2026-11-21',
-          status: 'OPEN',
-          description: 'Manage the regional network backbone, data center connections, and server infrastructure.',
-          applicantCount: 0,
-        },
-        {
-          id: 'JOB-001',
-          title: 'Senior Full Stack Software Engineer',
-          department: 'Hadiya Science Information Technology',
-          departmentId: 'dept-hsit',
-          deadline: '2026-12-27',
-          status: 'OPEN',
-          description: 'Develop institutional software using Node.js, React, and MySQL. Collaborate with the IT team to improve public services.',
-          applicantCount: 2,
-        },
-      ],
+      jobs: [],
 
       addJob: (job) => {
         const created = {
@@ -608,60 +379,7 @@ export const useAdminStore = create(
         syncAdminApi(`/recruitment/jobs/${id}`, 'DELETE');
       },
 
-      applicants: [
-        {
-          id: 'APP-004',
-          jobId: 'JOB-001',
-          fullName: 'Tedwodros Kifle',
-          jobTitle: 'Senior Full Stack Software Engineer',
-          department: 'Hadiya Science Information Technology',
-          nationalId: '234567',
-          email: 'dawit@example.com',
-          phone: '+251900000001',
-          appliedDate: '2026-10-24',
-          status: 'PENDING',
-          credentialsUrl: '',
-        },
-        {
-          id: 'APP-003',
-          jobId: 'JOB-003',
-          fullName: 'Tsedeke Wondimu',
-          jobTitle: 'Cybersecurity Officer',
-          department: 'Cybersecurity & Quality Assurance',
-          nationalId: '234567',
-          email: 'tesfaye.h@example.com',
-          phone: '+251900000002',
-          appliedDate: '2026-10-24',
-          status: 'PENDING',
-          credentialsUrl: '',
-        },
-        {
-          id: 'APP-002',
-          jobId: 'JOB-001',
-          fullName: 'Tsedeke Wondimu',
-          jobTitle: 'Senior Full Stack Software Engineer',
-          department: 'Hadiya Science Information Technology',
-          nationalId: '234567',
-          email: 'tesfaye.h@example.com',
-          phone: '+251900000002',
-          appliedDate: '2026-10-24',
-          status: 'PENDING',
-          credentialsUrl: '',
-        },
-        {
-          id: 'APP-001',
-          jobId: 'JOB-002',
-          fullName: 'Tesfaye Alemayew',
-          jobTitle: 'Network Infrastructure Administrator',
-          department: 'Network & Infrastructure',
-          nationalId: '123456',
-          email: 'tesfaye.a@example.com',
-          phone: '+251900000003',
-          appliedDate: '2026-10-22',
-          status: 'PENDING',
-          credentialsUrl: '',
-        },
-      ],
+      applicants: [],
 
       applicantStages: [],
       updateApplicantStage: async (id, stage, status) => {
@@ -672,11 +390,7 @@ export const useAdminStore = create(
         return updated;
       },
 
-      notifications: [
-        { id: 'notif-1', title: 'System Notification', message: 'Hadiya Science And Technology Portal initialized successfully.', timestamp: '2026-11-23T08:00:00Z', read: false, type: 'system', priority: 'medium' },
-        { id: 'notif-2', title: 'Payroll Run Generated', message: 'Processed Net Payroll batch amounting to ETB 62,542.', timestamp: '2026-11-23T09:15:00Z', read: false, type: 'payroll', priority: 'high' },
-        { id: 'notif-3', title: 'Active Vacancy Postings', message: '5 active vacancies published to institutional careers page.', timestamp: '2026-11-23T10:20:00Z', read: true, type: 'recruitment', priority: 'low' },
-      ],
+      notifications: [],
 
       markNotificationAsRead: (id) => {
         set((state) => ({
@@ -851,11 +565,11 @@ export const useAdminStore = create(
           }
           if (rewRes.status === 'fulfilled' && rewRes.value.ok) {
             const j = await rewRes.value.json();
-            if (Array.isArray(j.data) && j.data.length) updates.rewards = j.data;
+            if (Array.isArray(j.data)) updates.rewards = j.data;
           }
           if (disRes.status === 'fulfilled' && disRes.value.ok) {
             const j = await disRes.value.json();
-            if (Array.isArray(j.data) && j.data.length) updates.disciplinaryActions = j.data;
+            if (Array.isArray(j.data)) updates.disciplinaryActions = j.data;
           }
           if (carRes.status === 'fulfilled' && carRes.value.ok) {
             const j = await carRes.value.json();
@@ -878,6 +592,7 @@ export const useAdminStore = create(
             const dashboardReceived = ['departments', 'employees', 'leaveRequests', 'jobs', 'attendanceRecords', 'payrollRuns']
               .every((key) => Object.hasOwn(updates, key));
             const payrollReceived = Object.hasOwn(updates, 'payrollRuns');
+            const gradesReceived = Object.hasOwn(updates, 'grades');
             const current = get();
             // Do not replace a completed write with a snapshot fetched before that write.
             for (const key of Object.keys(updates)) {
@@ -887,6 +602,7 @@ export const useAdminStore = create(
               ...updates,
               dashboardStatus: refreshedStatus(current.dashboardStatus, dashboardReceived),
               payrollStatus: refreshedStatus(current.payrollStatus, payrollReceived),
+              gradeStatus: refreshedStatus(current.gradeStatus, gradesReceived),
             });
           }
         } catch {
@@ -894,6 +610,7 @@ export const useAdminStore = create(
             set((state) => ({
               dashboardStatus: refreshedStatus(state.dashboardStatus, false),
               payrollStatus: refreshedStatus(state.payrollStatus, false),
+              gradeStatus: refreshedStatus(state.gradeStatus, false),
             }));
           }
         } finally {
@@ -903,14 +620,15 @@ export const useAdminStore = create(
     }),
     {
       name: 'hrms-admin-storage-v10',
-      partialize: ({ adminUser, dashboardStatus, payrollStatus, payrollRuns, careerMilestones, documents, settings, ...state }) => ({
-        ...state,
-        settings: { ...settings, logoUrl: undefined },
-      }),
+      partialize: ({ adminUser, dashboardStatus, payrollStatus, gradeStatus, settings, ...state }) => {
+        for (const key of serverLists) delete state[key];
+        return { ...state, settings: { ...settings, logoUrl: undefined } };
+      },
       merge: (persisted, current) => ({
         ...current, ...persisted, adminUser: null,
         dashboardStatus: current.dashboardStatus, payrollStatus: current.payrollStatus,
-        payrollRuns: current.payrollRuns, careerMilestones: current.careerMilestones, documents: current.documents,
+        gradeStatus: current.gradeStatus,
+        ...Object.fromEntries(serverLists.map((key) => [key, current[key]])),
       }),
     }
   )

@@ -21,7 +21,6 @@ import PageHeader from '@/components/common/PageHeader';
 import SearchBar from '@/components/common/SearchBar';
 import { useAdminSync } from '@/hooks/useAdminSync';
 import { BACKEND_URL } from '@/services/adminSync';
-import { JOBS } from '@/constants/data';
 import { useLanguage } from '@/context/app/LanguageContext';
 import { useAuthContext } from '@/context/auth/AuthContext';
 import { usePublicNotifications } from '@/context/app/PublicNotificationsContext';
@@ -31,7 +30,7 @@ export default function CareersPage() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthContext();
   const { refresh: refreshNotifications } = usePublicNotifications();
-  const { jobs: adminJobs, applications: adminApplications, submitApplication } = useAdminSync();
+  const { jobs: adminJobs, submitApplication } = useAdminSync();
   const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
@@ -53,6 +52,13 @@ export default function CareersPage() {
     coverNote: '',
   });
   const [resumeFile, setResumeFile] = useState(null);
+
+  const handleNationalIdChange = (event) => {
+    const nationalId = event.target.value.replace(/[^0-9]/g, '');
+    if (nationalId.length <= 16) {
+      setFormData((previous) => ({ ...previous, nationalId }));
+    }
+  };
 
   const handleCvChange = (e) => {
     const file = e.target.files?.[0];
@@ -79,8 +85,7 @@ export default function CareersPage() {
   };
 
   const mergedJobs = useMemo(() => {
-    const list = adminJobs.length ? adminJobs : JOBS;
-    return list.map((j) => ({
+    return adminJobs.map((j) => ({
       id: j.id,
       title: j.title,
       department: j.department || 'Science & Technology',
@@ -118,12 +123,6 @@ export default function CareersPage() {
   const hasAppliedToJob = (jobId) => {
     if (!isAuthenticated || !user?.email) return false;
     const email = String(user.email).trim().toLowerCase();
-    const inStore = (adminApplications || []).some(
-      (app) =>
-        String(app.jobId) === String(jobId) &&
-        String(app.email || '').trim().toLowerCase() === email
-    );
-    if (inStore) return true;
     try {
       const appliedMap = JSON.parse(localStorage.getItem('portal_applied_jobs') || '{}');
       return Array.isArray(appliedMap[email]) && appliedMap[email].includes(String(jobId));
@@ -175,7 +174,7 @@ export default function CareersPage() {
         resumeSize: resumeFile?.size || 0,
         resumeType: resumeFile?.type || '',
       });
-      const ref = res?.referenceCode || res?.id || 'APP-' + Math.floor(1000 + Math.random() * 9000);
+      const ref = res.referenceCode;
       try {
         const email = String(user?.email || formData.email || '').trim().toLowerCase();
         if (email) {
@@ -512,13 +511,19 @@ export default function CareersPage() {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#0a4738] mb-1">National ID / Fayda Number</label>
+                    <label htmlFor="application-national-id" className="block font-semibold text-[#0a4738] mb-1">
+                      National ID / Fayda Number
+                    </label>
                     <input
+                      id="application-national-id"
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{16}"
+                      title="Enter exactly 16 digits."
                       required
-                      placeholder="e.g. 100234567"
+                      placeholder="Enter 16 digits"
                       value={formData.nationalId}
-                      onChange={(e) => setFormData({ ...formData, nationalId: e.target.value })}
+                      onChange={handleNationalIdChange}
                       className="w-full px-3 py-2 bg-[#f4faf7] border border-[#dbebe3] rounded-lg focus:outline-none focus:border-[#0d6b52]"
                     />
                   </div>

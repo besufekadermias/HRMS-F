@@ -40,40 +40,9 @@ export const Announcements = () => {
 
   const [formData, setFormData] = useState(emptyAnnouncement);
 
-  // Default mock notices if store is empty
-  const defaultAnnouncements = useMemo(() => {
-    if (storeAnnouncements.length > 0) return storeAnnouncements;
-    return [
-      {
-        id: 'ANN-01',
-        title: 'Upcoming National Holiday Schedule - Ethiopian Calendar',
-        audience: 'All Staff',
-        author: 'HR Executive Office',
-        date: '2026-11-18',
-        message: 'Official office closure announcement for public civil servants during the upcoming regional anniversary week.',
-      },
-      {
-        id: 'ANN-02',
-        title: 'Mandatory Cybersecurity Compliance Refresher Workshop',
-        audience: 'Internal Employees',
-        author: 'Quality Assurance Division',
-        date: '2026-11-14',
-        message: 'All technical staff are requested to attend the online compliance briefing on institutional data governance.',
-      },
-      {
-        id: 'ANN-03',
-        title: 'Quarterly Departmental Budget Planning & Asset Audits',
-        audience: 'Department Heads',
-        author: 'Finance & Administration',
-        date: '2026-11-05',
-        message: 'HODs must submit quarterly asset allocation requests and personnel recruitment targets by Friday.',
-      },
-    ];
-  }, [storeAnnouncements]);
-
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    return defaultAnnouncements.filter((a) => {
+    return storeAnnouncements.filter((a) => {
       return (
         !q ||
         a.title?.toLowerCase().includes(q) ||
@@ -82,7 +51,7 @@ export const Announcements = () => {
         a.author?.toLowerCase().includes(q)
       );
     });
-  }, [defaultAnnouncements, search]);
+  }, [storeAnnouncements, search]);
 
   // Pagination
   const totalItems = filtered.length;

@@ -13,7 +13,7 @@ import { readLegacyStore } from "../models/dataStore.js";
 const migration = "admin-accounts-from-json";
 const gradesMigration = "job-grades-from-json";
 const bcryptHash = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
-const separateDatabase = "hrms_teddy_db";
+const separateDatabase = "hrms_hadiya_db_new";
 const expectedColumns = {
   employees: [
     "id",

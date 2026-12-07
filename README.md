@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Hadiya HRMS local setup on Windows
 
 Open PowerShell in the folder containing this README. The backend uses Node.js. XAMPP supplies MariaDB, shown as **MySQL** in the XAMPP Control Panel.
@@ -56,3 +57,22 @@ Start XAMPP MySQL before signing in. The backend automatically creates `applican
 On an existing database, run `npm.cmd run migrate:admins` from the project folder, then restart the backend. This upgrades the `admin_users` table and imports the account from `server/data/store.json` once. The existing email and password still work. In phpMyAdmin, open **hrms_hadiya_db → admin_users → Browse** to see the email and `password_hash`. The backend reads admin accounts from MariaDB and saves changes made under **My Account → Login & Security** there.
 
 The backend converts existing employee passwords to hashes on startup. Employees use their individual passwords. For a legacy employee without a password, set a temporary password in the admin employee editor. Use the same hostname (for example, `localhost`) for the portals and the backend so the browser can restore the session.
+=======
+# React + Vite
+
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the ESLint configuration
+
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+# HRMS-F
+>>>>>>> origin/main

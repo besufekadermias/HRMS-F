@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import { getPool } from '../../config/db.js';
-import { ensureAuthTables } from '../../database/authTables.js';
-import { findAdminById } from '../../database/adminTable.js';
-import { dataStore } from '../../database/dataStore.js';
+import { getJwtConfig } from '../../config/jwt.js';
+import { findAdminById } from '../../models/auth/user.model.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendError } from '../../utils/apiResponse.js';
 
 const cookies = {
@@ -10,6 +11,8 @@ const cookies = {
   applicant: ['hrms_applicant_session', '/api/client'],
   employee: ['hrms_token', '/api'],
 };
+const issuer = 'hadiya-hrms';
+const algorithm = 'HS256';
 const hash = value => createHash('sha256').update(value).digest();
 const cookieOptions = portal => ({
   path: cookies[portal][1], httpOnly: true, sameSite: 'lax',
@@ -17,7 +20,6 @@ const cookieOptions = portal => ({
 });
 
 export async function startSession(res, portal, account) {
-  await ensureAuthTables();
   const pool = getPool();
   await pool.execute('DELETE FROM portal_sessions WHERE expires_at <= UTC_TIMESTAMP()');
   const token = await createSession(pool, portal, account);
@@ -26,23 +28,39 @@ export async function startSession(res, portal, account) {
 }
 
 export async function createSession(connection, portal, account) {
-  const token = randomBytes(32).toString('hex');
+  const { secret, seconds } = getJwtConfig();
+  const accountId = String(account.id);
+  const token = jwt.sign({}, secret, {
+    algorithm, issuer, audience: portal, subject: accountId, jwtid: randomUUID(), expiresIn: seconds,
+  });
   await connection.execute(
-    'INSERT INTO portal_sessions (token_hash, portal, account_id, credential_version, expires_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL 7 DAY)',
-    [hash(token), portal, String(account.id), account.passwordChangedAt || 'initial']
+    `INSERT INTO portal_sessions (token_hash, portal, account_id, credential_version, expires_at)
+     VALUES (?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? SECOND))`,
+    [hash(token), portal, accountId, account.passwordChangedAt || 'initial', seconds],
   );
   return token;
 }
 
 export function setSessionCookie(res, portal, token) {
-  res.cookie(cookies[portal][0], token, { ...cookieOptions(portal), maxAge: 7 * 86400000 });
+  res.cookie(cookies[portal][0], token, { ...cookieOptions(portal), maxAge: getJwtConfig().seconds * 1000 });
   res.set('Cache-Control', 'no-store');
 }
 
 function requestToken(req, portal) {
-  if (req.headers.authorization) return /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.authorization)?.[1];
+  if (req.headers.authorization) return /^Bearer\s+(\S+)$/i.exec(req.headers.authorization)?.[1];
   const prefix = cookies[portal][0] + '=';
   return req.headers.cookie?.split(';').map(item => item.trim()).find(item => item.startsWith(prefix))?.slice(prefix.length);
+}
+
+function verifySubject(token, portal) {
+  if (!token) return;
+  const { secret } = getJwtConfig();
+  try {
+    const claims = jwt.verify(token, secret, { algorithms: [algorithm], issuer, audience: portal });
+    if (typeof claims.sub === 'string') return claims.sub;
+  } catch {
+    return;
+  }
 }
 
 async function findAccount(portal, id) {
@@ -60,14 +78,15 @@ async function findAccount(portal, id) {
 export const requireSession = portal => async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const token = requestToken(req, portal);
-  if (/^[a-f0-9]{64}$/.test(token || '')) {
-    await ensureAuthTables();
+  const accountId = verifySubject(token, portal);
+  if (accountId) {
     const [rows] = await getPool().execute(
-      'SELECT account_id, credential_version FROM portal_sessions WHERE token_hash = ? AND portal = ? AND expires_at > UTC_TIMESTAMP()',
-      [hash(token), portal]
+      `SELECT credential_version FROM portal_sessions
+       WHERE token_hash = ? AND portal = ? AND account_id = ? AND expires_at > UTC_TIMESTAMP()`,
+      [hash(token), portal, accountId],
     );
     if (rows.length) {
-      const account = await findAccount(portal, rows[0].account_id);
+      const account = await findAccount(portal, accountId);
       if (account && rows[0].credential_version === (account.passwordChangedAt || 'initial')) {
         req.account = account;
         return next();
@@ -79,8 +98,7 @@ export const requireSession = portal => async (req, res, next) => {
 
 export const endSession = portal => async (req, res) => {
   const token = requestToken(req, portal);
-  if (/^[a-f0-9]{64}$/.test(token || '')) {
-    await ensureAuthTables();
+  if (verifySubject(token, portal)) {
     await getPool().execute('DELETE FROM portal_sessions WHERE token_hash = ? AND portal = ?', [hash(token), portal]);
   }
   res.clearCookie(cookies[portal][0], cookieOptions(portal));

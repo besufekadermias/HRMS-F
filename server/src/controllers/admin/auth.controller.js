@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { getPool } from '../../config/db.js';
-import { findAdminUser, updateAdminProfile as saveProfile, updateAdminCredentials as saveCredentials } from '../../database/adminTable.js';
+import { findAdminUser, updateAdminProfile as saveProfile, updateAdminCredentials as saveCredentials } from '../../models/auth/user.model.js';
 import { sendSuccess, sendError } from '../../utils/apiResponse.js';
 import { createSession, setSessionCookie, startSession } from '../../services/auth/session.js';
 

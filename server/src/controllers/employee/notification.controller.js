@@ -1,4 +1,4 @@
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendError } from '../../utils/apiResponse.js';
 
 function notificationScope(account) {
@@ -25,8 +25,8 @@ export const getNotifications = (req, res) => {
   return res.json(dataStore.getNotifications().filter(notificationScope(req.account)));
 };
 
-export const markRead = (req, res) => {
-  const notif = dataStore.markNotificationRead(req.params.id, true, notificationScope(req.account));
+export const markRead = async (req, res) => {
+  const notif = await dataStore.change(() => dataStore.markNotificationRead(req.params.id, true, notificationScope(req.account)));
   if (!notif) return sendError(res, 'Notification not found.', 404);
   return res.json({ success: true, notification: notif });
 };

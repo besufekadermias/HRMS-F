@@ -1,6 +1,7 @@
-import { dataStore, publicEmployee } from '../../database/dataStore.js';
+import { dataStore, publicEmployee } from '../../models/dataStore.js';
 import { sendSuccess, sendError } from '../../utils/apiResponse.js';
 import { dateInEastAfrica, isDateOnly } from '../../utils/leaveDates.js';
+import { submissionError } from '../../utils/employeeSubmission.js';
 
 // --- REWARDS & RECOGNITIONS ---
 export const getRewards = (req, res) => {
@@ -8,7 +9,7 @@ export const getRewards = (req, res) => {
   return sendSuccess(res, rewards, 'Rewards and recognitions retrieved.');
 };
 
-export const createReward = (req, res) => {
+export const createReward = async (req, res) => {
   const { employeeId, awardTitle, title, category, dateGranted, date, citation, description } = req.body;
   const resolvedTitle = awardTitle || title;
   if (!employeeId || !resolvedTitle) {
@@ -16,7 +17,7 @@ export const createReward = (req, res) => {
   }
 
   const employee = dataStore.getEmployeeById(employeeId);
-  const reward = dataStore.addReward({
+  const reward = await dataStore.change(() => dataStore.addReward({
     employeeId,
     employeeName: employee ? employee.name : 'Staff Member',
     department: employee ? employee.department : 'General IT',
@@ -24,13 +25,13 @@ export const createReward = (req, res) => {
     category,
     dateGranted: dateGranted || date,
     citation: citation || description,
-  });
+  }));
 
   return sendSuccess(res, reward, 'Reward granted successfully.', 201);
 };
 
-export const deleteReward = (req, res) => {
-  const deleted = dataStore.deleteReward(req.params.id);
+export const deleteReward = async (req, res) => {
+  const deleted = await dataStore.change(() => dataStore.deleteReward(req.params.id));
   if (!deleted) {
     return sendError(res, `Reward "${req.params.id}" not found.`, 404);
   }
@@ -43,7 +44,7 @@ export const getDiscipline = (req, res) => {
   return sendSuccess(res, discipline, 'Disciplinary records retrieved.');
 };
 
-export const createDiscipline = (req, res) => {
+export const createDiscipline = async (req, res) => {
   const { employeeId, offence, violation, penaltyType, sanction, actionDate, date, notes, description, status } = req.body;
   const resolvedOffence = offence || violation;
   const resolvedPenalty = penaltyType || sanction;
@@ -52,7 +53,7 @@ export const createDiscipline = (req, res) => {
   }
 
   const employee = dataStore.getEmployeeById(employeeId);
-  const dis = dataStore.addDiscipline({
+  const dis = await dataStore.change(() => dataStore.addDiscipline({
     employeeId,
     employeeName: employee ? employee.name : 'Staff Member',
     department: employee ? employee.department : 'General IT',
@@ -61,13 +62,13 @@ export const createDiscipline = (req, res) => {
     actionDate: actionDate || date,
     notes: notes || description,
     status,
-  });
+  }));
 
   return sendSuccess(res, dis, 'Disciplinary action recorded.', 201);
 };
 
-export const deleteDiscipline = (req, res) => {
-  const deleted = dataStore.deleteDiscipline(req.params.id);
+export const deleteDiscipline = async (req, res) => {
+  const deleted = await dataStore.change(() => dataStore.deleteDiscipline(req.params.id));
   if (!deleted) {
     return sendError(res, `Disciplinary record "${req.params.id}" not found.`, 404);
   }
@@ -83,7 +84,7 @@ export const getCareerHistory = (req, res) => {
 
 const milestoneTypes = ['PROMOTION', 'STEP_INCREMENT', 'GRADE_CHANGE', 'AWARD_MILESTONE'];
 
-export const createCareerMilestone = (req, res) => {
+export const createCareerMilestone = async (req, res) => {
   const { employeeId, milestoneType, newGrade, effectiveDate, description } = req.body || {};
   if (typeof employeeId !== 'string' || !milestoneTypes.includes(milestoneType) ||
       typeof newGrade !== 'string' || !newGrade.trim() || typeof effectiveDate !== 'string') {
@@ -96,32 +97,31 @@ export const createCareerMilestone = (req, res) => {
   if (description != null && (typeof description !== 'string' || description.trim().length > 5000)) {
     return sendError(res, 'Description must be 5,000 characters or fewer.', 400);
   }
-  const employee = dataStore.getEmployeeById(employeeId);
-  if (!employee) return sendError(res, 'Employee not found.', 404);
-  const record = dataStore.addCareerRecord({
-    employeeId: employee.id,
-    employeeName: employee.name,
-    milestoneType,
-    previousGrade: employee.grade,
-    newGrade: newGrade.trim(),
-    effectiveDate,
-    description: description?.trim() || '',
-    status: effectiveDate > dateInEastAfrica(Date.now()) ? 'SCHEDULED' : 'HISTORICAL',
+  const record = await dataStore.change(() => {
+    const employee = dataStore.getEmployeeById(employeeId);
+    if (!employee) throw submissionError('Employee not found.', 404);
+    return dataStore.addCareerRecord({
+      employeeId: employee.id,
+      employeeName: employee.name,
+      milestoneType,
+      previousGrade: employee.grade,
+      newGrade: newGrade.trim(),
+      effectiveDate,
+      description: description?.trim() || '',
+      status: effectiveDate > dateInEastAfrica(Date.now()) ? 'SCHEDULED' : 'HISTORICAL',
+    });
   });
   return sendSuccess(res, record, 'Career milestone saved.', 201);
 };
 
-export const cancelCareerMilestone = (req, res) => {
-  const record = dataStore.getCareerRecords().find((entry) => String(entry.id) === req.params.id);
-  if (!record) return sendError(res, 'Career milestone not found.', 404);
-  if (record.status !== 'SCHEDULED') return sendError(res, 'Only scheduled milestones can be cancelled.', 409);
-  record.status = 'CANCELLED';
-  try {
-    dataStore.save(true);
-  } catch (error) {
-    record.status = 'SCHEDULED';
-    throw error;
-  }
+export const cancelCareerMilestone = async (req, res) => {
+  const record = await dataStore.change(() => {
+    const milestone = dataStore.getCareerRecords().find((entry) => String(entry.id) === req.params.id);
+    if (!milestone) throw submissionError('Career milestone not found.', 404);
+    if (milestone.status !== 'SCHEDULED') throw submissionError('Only scheduled milestones can be cancelled.', 409);
+    milestone.status = 'CANCELLED';
+    return milestone;
+  });
   return sendSuccess(res, record, 'Career milestone cancelled.');
 };
 
@@ -131,36 +131,24 @@ export const promoteEmployee = async (req, res) => {
     return sendError(res, 'employeeId and newGrade are required.', 400);
   }
 
-  const employee = dataStore.getEmployeeById(employeeId);
-  if (!employee) {
-    return sendError(res, `Employee "${employeeId}" not found.`, 404);
-  }
-
-  const previousGrade = employee.grade;
-  const previousSalary = employee.basicSalary;
-
-  // Update employee profile
-  const result = await dataStore.updateEmployee(employeeId, {
-    grade: newGrade,
-    basicSalary: Number(newSalary) || previousSalary,
+  const promotion = await dataStore.change(() => {
+    const employee = dataStore.getEmployeeById(employeeId);
+    if (!employee) throw submissionError(`Employee "${employeeId}" not found.`, 404);
+    const salary = Number(newSalary) || employee.basicSalary;
+    const updated = dataStore.updateEmployee(employeeId, { grade: newGrade, basicSalary: salary });
+    const record = dataStore.addCareerRecord({
+      employeeId,
+      employeeName: employee.name,
+      eventType: 'Promotion',
+      previousGrade: employee.grade,
+      newGrade,
+      previousSalary: employee.basicSalary,
+      newSalary: salary,
+      effectiveDate: effectiveDate || new Date().toISOString().split('T')[0],
+      approvedBy: approvedBy || 'Executive Committee',
+    });
+    return { employee: publicEmployee(updated.employee), careerRecord: record };
   });
-  if (!result) {
-    return sendError(res, `Employee "${employeeId}" not found.`, 404);
-  }
-
-  // Log career record
-  const rec = dataStore.addCareerRecord({
-    employeeId,
-    employeeName: employee.name,
-    eventType: 'Promotion',
-    previousGrade,
-    newGrade,
-    previousSalary,
-    newSalary: Number(newSalary) || previousSalary,
-    effectiveDate: effectiveDate || new Date().toISOString().split('T')[0],
-    approvedBy: approvedBy || 'Executive Committee',
-  });
-
-  return sendSuccess(res, { employee: publicEmployee(result.employee), careerRecord: rec }, 'Employee promoted successfully.');
+  return sendSuccess(res, promotion, 'Employee promoted successfully.');
 };
 

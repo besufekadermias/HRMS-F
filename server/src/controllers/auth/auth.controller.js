@@ -1,8 +1,10 @@
 import bcrypt from 'bcryptjs';
-import { dataStore, matchesEmployeePassword } from '../../database/dataStore.js';
-import { findAdminUser } from '../../database/adminTable.js';
+import { dataStore } from '../../models/dataStore.js';
+import { matchesEmployeePassword } from '../../models/employee/employee.model.js';
+import { findAdminUser } from '../../models/auth/user.model.js';
 import { sendError } from '../../utils/apiResponse.js';
-import { startSession, endSession } from '../../services/auth/session.js';
+import { createSession, endSession, setSessionCookie, startSession } from '../../services/auth/session.js';
+import { submissionError } from '../../utils/employeeSubmission.js';
 import { authenticateAdmin } from '../admin/auth.controller.js';
 
 export async function login(req, res) {
@@ -33,8 +35,16 @@ export async function changePassword(req, res) {
   if (typeof newPassword !== 'string' || newPassword.length < 6 || bcrypt.truncates(newPassword)) {
     return sendError(res, 'Use at least 6 characters and at most 72 bytes for your password.', 400);
   }
-  if (!matchesEmployeePassword(req.account, currentPassword)) return sendError(res, 'Current password is incorrect.', 400);
-  const user = dataStore.updateEmployeePassword(req.account.id, newPassword);
-  const token = await startSession(res, 'employee', dataStore.getEmployeeById(req.account.id));
+  const { token, user } = await dataStore.change(async (connection) => {
+    const current = dataStore.getEmployeeById(req.account.id);
+    if (!current || current.passwordChangedAt !== req.account.passwordChangedAt) {
+      throw submissionError('Your credentials have changed. Please sign in again.', 401);
+    }
+    if (!matchesEmployeePassword(current, currentPassword)) throw submissionError('Current password is incorrect.');
+    const user = dataStore.updateEmployeePassword(current.id, newPassword);
+    const token = await createSession(connection, 'employee', dataStore.getEmployeeById(current.id));
+    return { token, user };
+  });
+  setSessionCookie(res, 'employee', token);
   return res.json({ success: true, message: 'Password changed successfully.', token, user });
 }

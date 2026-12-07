@@ -14,7 +14,7 @@ import communicationRoutes from './communication.routes.js';
 import notificationRoutes from './notification.routes.js';
 import reportRoutes from './report.routes.js';
 import settingsRoutes from './settings.routes.js';
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 
 const router = Router();

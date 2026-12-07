@@ -1,4 +1,4 @@
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendSuccess, sendError } from '../../utils/apiResponse.js';
 import { applicationProgress, applicationStageKey, applicationStages } from '../../utils/applicationProgress.js';
 
@@ -36,7 +36,7 @@ export const getAdminJobs = (req, res) => {
   return sendSuccess(res, { count: formattedJobs.length, jobs: formattedJobs }, 'Recruitment job postings retrieved.');
 };
 
-export const createOrUpdateJob = (req, res) => {
+export const createOrUpdateJob = async (req, res) => {
   const { id, title, type, level, positions, deadline, status, description, requirements } = req.body;
   let department = req.body.department;
   let departmentId = req.body.departmentId;
@@ -63,7 +63,7 @@ export const createOrUpdateJob = (req, res) => {
     departmentId = departmentId || 4;
   }
 
-  const job = dataStore.saveVacancy({
+  const job = await dataStore.change(() => dataStore.saveVacancy({
     id,
     title,
     department,
@@ -75,21 +75,21 @@ export const createOrUpdateJob = (req, res) => {
     status: status || 'OPEN',
     description: description || '',
     requirements: Array.isArray(requirements) ? requirements : ['Degree in technical or related field', 'Relevant professional experience'],
-  });
+  }));
 
   return sendSuccess(res, job, 'Job vacancy saved and published to client portal.', 201);
 };
 
-export const toggleJobStatus = (req, res) => {
-  const job = dataStore.toggleVacancyStatus(req.params.id);
+export const toggleJobStatus = async (req, res) => {
+  const job = await dataStore.change(() => dataStore.toggleVacancyStatus(req.params.id));
   if (!job) {
     return sendError(res, `Job "${req.params.id}" not found.`, 404);
   }
   return sendSuccess(res, job, `Job status toggled to ${job.status}.`);
 };
 
-export const deleteJob = (req, res) => {
-  const deleted = dataStore.deleteVacancy(req.params.id);
+export const deleteJob = async (req, res) => {
+  const deleted = await dataStore.change(() => dataStore.deleteVacancy(req.params.id));
   if (!deleted) {
     return sendError(res, `Job "${req.params.id}" not found.`, 404);
   }
@@ -118,18 +118,18 @@ export const getApplicationById = (req, res) => {
   return sendSuccess(res, withProgress(app), 'Application details retrieved.');
 };
 
-export const decideApplication = (req, res) => {
+export const decideApplication = async (req, res) => {
   const { stage, status, scheduledDate, notes } = req.body || {};
   const stageKey = applicationStageKey(stage);
   const statusKey = applicationStageKey(status);
   if ((stage !== undefined && !stageKey) || (status !== undefined && !statusKey)) {
     return sendError(res, 'Select a valid hiring stage.', 400);
   }
-  const updated = dataStore.updateApplicationDecision(req.params.id, {
+  const updated = await dataStore.change(() => dataStore.updateApplicationDecision(req.params.id, {
     stageKey: statusKey === 'rejected' ? statusKey : stageKey ?? statusKey,
     scheduledDate,
     notes,
-  });
+  }));
 
   if (!updated) {
     return sendError(res, `Application "${req.params.id}" not found.`, 404);

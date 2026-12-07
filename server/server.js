@@ -1,4 +1,6 @@
-import 'dotenv/config';
+import { once } from 'node:events';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -10,11 +12,14 @@ import { requireSession } from './src/services/auth/session.js';
 import authRoutes from './src/routes/auth/auth.routes.js';
 import { getNotifications, markRead } from './src/controllers/employee/notification.controller.js';
 import { sendError } from './src/utils/apiResponse.js';
-import { connectDB, isDbConnected, dbConfig } from './src/config/db.js';
-import { dataStore } from './src/database/dataStore.js';
+import { closePool, connectDB, databaseErrorHint, isDbConnected, dbConfig } from './src/config/db.js';
+import { getJwtConfig } from './src/config/jwt.js';
+import { dataStore } from './src/models/dataStore.js';
+import { ensureSchemaReady } from './src/database/schemaBootstrapper.js';
+import { ensureFirstAdmin } from './src/database/seed.js';
 
 const app = express();
-const port = process.env.PORT || 3000;
+const port = Number(process.env.PORT || 3000);
 
 const allowedOrigins = (
   process.env.CORS_ORIGIN ??
@@ -80,6 +85,7 @@ app.get('/', (req, res) => {
 });
 
 // Mount Portal Backend APIs
+app.use('/api', async (_req, _res, next) => dataStore.withSnapshot(next));
 app.use('/api/auth', authRoutes);
 app.use('/api/employee', requireSession('employee'), employeeRoutes);
 app.use('/api/client', clientRoutes);
@@ -100,23 +106,43 @@ app.use((err, req, res, next) => {
   sendError(res, err.message || 'Internal Server Error', err.status || 500);
 });
 
-dataStore.hashLegacyPasswords();
+export async function ensureBackendInitialized() {
+  getJwtConfig();
+  await ensureSchemaReady();
+  const database = await connectDB();
+  if (!database.connected) throw Object.assign(new Error(database.error), { code: database.code });
+  await dataStore.withSnapshot(() => {});
+  await ensureFirstAdmin();
+}
 
-const server = app.listen(port, async () => {
-  console.log(`[HRMS Client Backend] Server listening on port ${port}`);
-  console.log(`[HRMS Client Backend] Client endpoints available at http://localhost:${port}/api/client`);
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMainModule) {
+  try {
+    console.log(`[Database] Preparing MariaDB at ${dbConfig.host}:${dbConfig.port}…`);
+    await ensureBackendInitialized();
 
-  // Attempt MySQL database connection
-  await connectDB();
-  if (dataStore.data.pendingEmployeeWrite) {
-    await dataStore.queueEmployeeWrite().catch((err) => console.error('[Employee recovery]', err.message));
+    const server = app.listen(port);
+    await once(server, 'listening');
+    console.log(`[Database] ${dbConfig.database} is ready.`);
+    console.log(`[HRMS Backend] http://localhost:${server.address().port}`);
+
+    async function stop() {
+      await new Promise((resolve) => server.close(resolve));
+      await closePool();
+    }
+
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  } catch (error) {
+    const message = error.code === 'EADDRINUSE'
+      ? `Port ${port} is already in use. Stop the other backend and start HRMS again.`
+      : error.message;
+    console.error('[Startup]', message);
+    const hint = databaseErrorHint(error);
+    if (hint) console.error(hint);
+    await closePool();
+    process.exitCode = 1;
   }
-});
+}
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`[Server Error] Port ${port} is already in use by another process. Retrying on port ${Number(port) + 1}...`);
-  } else {
-    console.error('[Server Error]:', err);
-  }
-});
+export default app;

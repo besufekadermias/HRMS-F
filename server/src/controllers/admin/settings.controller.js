@@ -1,4 +1,4 @@
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendError, sendSuccess } from '../../utils/apiResponse.js';
 import { isPublicLogo, publicEmailPattern, publicHelplinePattern } from '../../utils/publicProfile.js';
 
@@ -7,7 +7,7 @@ export const getSettings = (req, res) => {
   return sendSuccess(res, settings, 'System settings retrieved.');
 };
 
-export const updateSettings = (req, res) => {
+export const updateSettings = async (req, res) => {
   const changes = { ...req.body };
   const publicFields = [
     { key: 'companyName', label: 'Company name', limit: 150, required: true },
@@ -26,6 +26,6 @@ export const updateSettings = (req, res) => {
   if (Object.hasOwn(changes, 'logoUrl') && changes.logoUrl !== null && !isPublicLogo(changes.logoUrl)) {
     return sendError(res, 'Upload a PNG or JPG logo up to 2 MB.', 400);
   }
-  const updated = dataStore.updateSettings(changes);
+  const updated = await dataStore.change(() => dataStore.updateSettings(changes));
   return sendSuccess(res, updated, 'System settings updated successfully.');
 };

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 import { applicationProgress } from '../../utils/applicationProgress.js';
 

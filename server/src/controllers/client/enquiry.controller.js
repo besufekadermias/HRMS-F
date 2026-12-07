@@ -4,7 +4,7 @@ import { sendSuccess, sendError } from '../../utils/apiResponse.js';
 export const submitEnquiry = async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
-    const result = EnquiryService.submitEnquiry(req.body);
+    const result = await EnquiryService.submitEnquiry(req.body);
     return sendSuccess(res, result, 'Your enquiry has been received and logged.', 201);
   } catch (error) {
     return sendError(res, error.status ? error.message : 'Unable to submit your enquiry. Please try again.', error.status || 500);

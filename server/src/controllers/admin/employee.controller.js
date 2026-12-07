@@ -1,4 +1,4 @@
-import { dataStore, publicEmployee } from '../../database/dataStore.js';
+import { dataStore, publicEmployee } from '../../models/dataStore.js';
 import { sendSuccess, sendError } from '../../utils/apiResponse.js';
 
 export const getEmployees = (req, res) => {
@@ -24,7 +24,7 @@ export const createEmployee = async (req, res) => {
     return sendError(res, 'Name, email, and department are mandatory.', 400);
   }
 
-  const { employee, leadershipChanges } = await dataStore.addEmployee({
+  const { employee, leadershipChanges } = await dataStore.change(() => dataStore.addEmployee({
     id: req.body.id,
     gender: req.body.gender,
     birthDate: req.body.birthDate,
@@ -39,14 +39,14 @@ export const createEmployee = async (req, res) => {
     status,
     hiredDate,
     qualification,
-  });
+  }));
 
   return sendSuccess(res, publicEmployee(employee), 'Employee added successfully.', 201,
     leadershipChanges && { leadershipChanges });
 };
 
 export const updateEmployee = async (req, res) => {
-  const updated = await dataStore.updateEmployee(req.params.id, req.body);
+  const updated = await dataStore.change(() => dataStore.updateEmployee(req.params.id, req.body));
   if (!updated) {
     return sendError(res, `Employee "${req.params.id}" not found.`, 404);
   }
@@ -56,7 +56,7 @@ export const updateEmployee = async (req, res) => {
 };
 
 export const deleteEmployee = async (req, res) => {
-  const deleted = await dataStore.deleteEmployee(req.params.id);
+  const deleted = await dataStore.change(() => dataStore.deleteEmployee(req.params.id));
   if (!deleted) {
     return sendError(res, `Employee "${req.params.id}" not found.`, 404);
   }
@@ -69,7 +69,7 @@ export const importEmployees = async (req, res) => {
     return sendError(res, 'A non-empty array of employee objects is required.', 400);
   }
 
-  const imported = await dataStore.importEmployees(employees);
+  const imported = await dataStore.change(() => dataStore.importEmployees(employees));
   return sendSuccess(res, { importedCount: imported.length, employees: imported }, 'Batch employees imported successfully.', 201);
 };
 

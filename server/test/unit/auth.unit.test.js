@@ -2,8 +2,8 @@ import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import { getPool } from '../../src/config/db.js';
-import { findAdminUser } from '../../src/database/adminTable.js';
-import { dataStore } from '../../src/database/dataStore.js';
+import { findAdminUser } from '../../src/models/auth/user.model.js';
+import { dataStore } from '../../src/models/dataStore.js';
 
 const adminRecord = {
   id: 'test-admin', email: 'admin@hadiya.gov.et', passwordHash: bcrypt.hashSync('admin-fixture', 4),

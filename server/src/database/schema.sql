@@ -4,8 +4,7 @@
 -- Character Set: utf8mb4 / Collation: utf8mb4_unicode_ci
 -- ====================================================================
 
--- NOTE: Database creation and USE are handled by the migration script
--- using the DB_NAME from .env, so we skip those here.
+-- Startup selects and creates the database before applying this schema.
 
 -- 1. Executive Directorates
 CREATE TABLE IF NOT EXISTS `departments` (
@@ -19,14 +18,18 @@ CREATE TABLE IF NOT EXISTS `departments` (
   `functions` JSON DEFAULT NULL,
   `programmes` JSON DEFAULT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Job Grades & Civil Service Salary Scales
 CREATE TABLE IF NOT EXISTS `job_grades` (
   `id` VARCHAR(50) PRIMARY KEY,
-  `name` VARCHAR(100) NOT NULL UNIQUE,
+  `name` VARCHAR(100) NOT NULL,
   `salary` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `display_order` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE,
+  `numeric_id` TINYINT(1) NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -42,7 +45,15 @@ CREATE TABLE IF NOT EXISTS `employees` (
   `hired_date` DATE NOT NULL,
   `qualification` VARCHAR(200) DEFAULT '',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `department_id` VARCHAR(50) NULL,
+  `role` VARCHAR(50) NULL,
+  `portal_role` VARCHAR(50) NULL,
+  `password_hash` VARCHAR(60) NULL,
+  `password_changed_at` VARCHAR(64) NULL,
+  `must_change_password` TINYINT(1) NULL,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 4. Attendance Records
@@ -60,7 +71,9 @@ CREATE TABLE IF NOT EXISTS `attendance` (
   `check_out_ip` VARCHAR(50) DEFAULT NULL,
   `check_in_verification` VARCHAR(50) DEFAULT 'Verified',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY `uniq_emp_date` (`employee_id`, `date`)
+  UNIQUE KEY `uniq_emp_date` (`employee_id`, `date`),
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. Attendance Settings
@@ -70,7 +83,9 @@ CREATE TABLE IF NOT EXISTS `attendance_settings` (
   `end_time` VARCHAR(10) DEFAULT '17:00',
   `grace_period` VARCHAR(10) DEFAULT '15',
   `allowed_ips` TEXT DEFAULT NULL,
-  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 6. Leave Requests
@@ -86,7 +101,9 @@ CREATE TABLE IF NOT EXISTS `leave_requests` (
   `status` ENUM('PENDING', 'APPROVED', 'REJECTED') DEFAULT 'PENDING',
   `decision_reason` TEXT DEFAULT NULL,
   `decision_date` DATE DEFAULT NULL,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 7. Payroll Runs
@@ -100,7 +117,9 @@ CREATE TABLE IF NOT EXISTS `payroll_runs` (
   `rows_data` JSON NOT NULL,
   `policy_data` JSON DEFAULT NULL,
   `generated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  `forwarded_at` TIMESTAMP NULL DEFAULT NULL
+  `forwarded_at` TIMESTAMP NULL DEFAULT NULL,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 8. Job Vacancies (Recruitment)
@@ -117,7 +136,9 @@ CREATE TABLE IF NOT EXISTS `vacancies` (
   `description` TEXT NOT NULL,
   `requirements` JSON DEFAULT NULL,
   `posted_at` DATE DEFAULT NULL,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 9. Candidate Applications
@@ -139,7 +160,9 @@ CREATE TABLE IF NOT EXISTS `applications` (
   `notes` TEXT DEFAULT NULL,
   `applied_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX `idx_national_id` (`national_id`)
+  INDEX `idx_national_id` (`national_id`),
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 10. News & Bulletins
@@ -152,7 +175,9 @@ CREATE TABLE IF NOT EXISTS `news` (
   `excerpt` TEXT,
   `content` JSON DEFAULT NULL,
   `read_time` VARCHAR(50) DEFAULT '2 min read',
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 11. Public Governance Documents
@@ -166,7 +191,9 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `downloads` INT DEFAULT 0,
   `description` TEXT,
   `download_url` VARCHAR(255) DEFAULT NULL,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 12. Public Service Delivery Charters
@@ -178,7 +205,9 @@ CREATE TABLE IF NOT EXISTS `services` (
   `description` TEXT NOT NULL,
   `requirements` JSON DEFAULT NULL,
   `steps` JSON DEFAULT NULL,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 13. Citizen Enquiries & Tickets
@@ -192,7 +221,9 @@ CREATE TABLE IF NOT EXISTS `enquiries` (
   `message` TEXT NOT NULL,
   `status` VARCHAR(50) DEFAULT 'Received / Queued for Response',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 14. Rewards & Recognitions
@@ -205,7 +236,9 @@ CREATE TABLE IF NOT EXISTS `rewards` (
   `category` VARCHAR(100),
   `date_granted` DATE NOT NULL,
   `citation` TEXT,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 15. Discipline & Penalties
@@ -218,7 +251,9 @@ CREATE TABLE IF NOT EXISTS `discipline` (
   `penalty_type` VARCHAR(150) NOT NULL,
   `action_date` DATE NOT NULL,
   `notes` TEXT,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 16. Career Tracking Records
@@ -233,7 +268,9 @@ CREATE TABLE IF NOT EXISTS `career_records` (
   `new_salary` DECIMAL(12, 2),
   `effective_date` DATE NOT NULL,
   `approved_by` VARCHAR(150) DEFAULT 'Executive Committee',
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 17. Reports Archive
@@ -244,5 +281,82 @@ CREATE TABLE IF NOT EXISTS `reports` (
   `generated_at` DATE NOT NULL,
   `format` VARCHAR(50) DEFAULT 'PDF / XLSX',
   `summary` TEXT,
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `portal_order` BIGINT UNSIGNED NULL,
+  `portal_details` JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin accounts and migration records
+CREATE TABLE IF NOT EXISTS admin_users (
+  id VARCHAR(50) PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  email VARCHAR(254) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(50) DEFAULT 'Super Admin',
+  department VARCHAR(150) DEFAULT 'Executive Governance',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  contact_email VARCHAR(254),
+  phone VARCHAR(40),
+  password_changed_at VARCHAR(64)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  name VARCHAR(100) PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Applicant accounts and portal sessions
+CREATE TABLE IF NOT EXISTS applicant_accounts (
+  id CHAR(36) PRIMARY KEY,
+  email VARCHAR(254) NOT NULL UNIQUE,
+  name VARCHAR(150) NOT NULL,
+  phone VARCHAR(40) NOT NULL,
+  password_hash VARCHAR(60) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS portal_sessions (
+  token_hash BINARY(32) PRIMARY KEY,
+  portal ENUM('admin', 'applicant', 'employee') NOT NULL,
+  account_id VARCHAR(64) NOT NULL,
+  credential_version VARCHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  INDEX (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Staff notifications, portal configuration, and payroll deduction schedules
+CREATE TABLE IF NOT EXISTS notifications (
+  id VARCHAR(100) PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  message TEXT,
+  audience VARCHAR(32),
+  target_employee_id VARCHAR(50),
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME,
+  portal_order BIGINT UNSIGNED NULL,
+  portal_details JSON NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS portal_settings (
+  setting_name VARCHAR(50) PRIMARY KEY,
+  value_data JSON NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payroll_deductions (
+  month VARCHAR(10) PRIMARY KEY,
+  value_data JSON NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS portal_data_revision (
+  id TINYINT UNSIGNED PRIMARY KEY,
+  revision BIGINT UNSIGNED NOT NULL
+) ENGINE=InnoDB;
+
+-- Large values are stored in pieces so default XAMPP packet limits can be used.
+CREATE TABLE IF NOT EXISTS portal_record_chunks (
+  table_name VARCHAR(64) CHARACTER SET ascii NOT NULL,
+  row_key CHAR(64) CHARACTER SET ascii NOT NULL,
+  column_name VARCHAR(64) CHARACTER SET ascii NOT NULL,
+  part_index INT UNSIGNED NOT NULL,
+  contents BLOB NOT NULL,
+  PRIMARY KEY (table_name, row_key, column_name, part_index)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

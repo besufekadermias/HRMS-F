@@ -1,4 +1,4 @@
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendError } from '../../utils/apiResponse.js';
 import { Router } from 'express';
 import {

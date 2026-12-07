@@ -1,17 +1,16 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { directoryRow, writeEmployeeChange } from './employeeTable.js';
+import { changePortalRecords, readPortalRecords } from '../database/portalRecords.js';
+import { matchesEmployeePassword, upgradeEmployeePasswords } from './employee/employee.model.js';
+import { listJobGrades } from './employee/grade.model.js';
 import { countLeaveDays, dateInEastAfrica, getLeaveYear, isDateOnly, shiftDate } from '../utils/leaveDates.js';
 import { isRequestId, isoTimestamp, normalizeReportLink, submissionError, validateRequestId } from '../utils/employeeSubmission.js';
 import { applicationDecision, applicationProgress } from '../utils/applicationProgress.js';
 import bcrypt from 'bcryptjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, '../../data');
-const STORE_PATH = path.join(DATA_DIR, 'store.json');
+const STORE_PATH = new URL('../../data/store.json', import.meta.url);
+const scope = new AsyncLocalStorage();
 
 // Initial seed data based on the client portal and department structure
 const INITIAL_DATA = {
@@ -407,11 +406,6 @@ export function publicEmployee(employee) {
   return profile;
 }
 
-export function matchesEmployeePassword(employee, password) {
-  if (typeof password !== 'string') return false;
-  return employee.passwordHash ? bcrypt.compareSync(password, employee.passwordHash) : Boolean(employee.password && employee.password === password);
-}
-
 function recentRecords(records, includedId) {
   records.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   const recent = records.slice(0, 200);
@@ -431,39 +425,50 @@ const belongsToDepartment = (employee, department) => {
     : employee.departmentId != null && String(employee.departmentId) === String(department.id);
 };
 
+export function readLegacyStore() {
+  let data;
+  try {
+    data = JSON.parse(readFileSync(STORE_PATH, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    data = structuredClone(INITIAL_DATA);
+  }
+  data.employees = upgradeEmployeePasswords(data.employees).map((employee) => {
+    const department = (data.departments || []).find((item) =>
+      departmentNameKey(item.name) === departmentNameKey(employee.department));
+    return department && employee.departmentId == null ? { ...employee, departmentId: department.id } : employee;
+  });
+  return data;
+}
+
 class DataStore {
-  constructor() {
-    this.data = INITIAL_DATA;
-    this.employeeWrites = Promise.resolve();
-    this.init();
+  #defaults = structuredClone(INITIAL_DATA);
+
+  get data() {
+    return scope.getStore()?.data ?? this.#defaults;
   }
 
-  init() {
-    try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-      }
-
-      if (fs.existsSync(STORE_PATH)) {
-        const raw = fs.readFileSync(STORE_PATH, 'utf-8');
-        this.data = JSON.parse(raw);
-      } else {
-        this.save();
-      }
-    } catch (err) {
-      console.warn('[DataStore] Notice: running with in-memory storage fallback:', err.message);
-    }
+  set data(data) {
+    const active = scope.getStore();
+    if (active) active.data = data;
+    else this.#defaults = data;
   }
 
-  save(strict = false) {
-    try {
-      const temporary = `${STORE_PATH}.${process.pid}.tmp`;
-      fs.writeFileSync(temporary, JSON.stringify(this.data, null, 2), 'utf-8');
-      fs.renameSync(temporary, STORE_PATH);
-    } catch (err) {
-      if (strict) throw err;
-      console.error('[DataStore] Save error:', err.message);
-    }
+  async withSnapshot(work) {
+    const data = await readPortalRecords();
+    return scope.run({ data }, work);
+  }
+
+  change(work) {
+    return changePortalRecords(async (data, connection) => {
+      const draft = { data, writable: true };
+      const result = await scope.run(draft, () => work(connection));
+      return { result, data: draft.data };
+    });
+  }
+
+  save() {
+    if (!scope.getStore()?.writable) throw new Error('Portal changes must run in a database transaction.');
   }
 
   saveWithNotification(collection, record, notification) {
@@ -484,15 +489,8 @@ class DataStore {
 
   hashLegacyPasswords() {
     const previous = this.data;
-    let changed = false;
-    const hashed = rows => (rows || []).map(account => {
-      if (!account.password && !account.temporaryPassword) return account;
-      changed = true;
-      const { password, temporaryPassword, ...profile } = account;
-      return { ...profile, passwordHash: profile.passwordHash || bcrypt.hashSync(password || temporaryPassword, 12) };
-    });
-    const employees = hashed(previous.employees);
-    if (!changed) return;
+    if (!(previous.employees || []).some((employee) => employee.password || employee.temporaryPassword)) return;
+    const employees = upgradeEmployeePasswords(previous.employees);
     this.data = { ...previous, employees };
     try {
       this.save(true);
@@ -765,32 +763,11 @@ class DataStore {
     return (this.data.employees || []).find((e) => String(e.id).toLowerCase() === String(id).toLowerCase());
   }
 
-  // Serialize roster mutations because the other HR modules share one JSON store.
-  queueEmployeeWrite(work) {
-    const result = this.employeeWrites.then(async () => {
-      const pending = this.data.pendingEmployeeWrite;
-      if (pending) {
-        await writeEmployeeChange(pending, () => {}, true);
-        delete this.data.pendingEmployeeWrite;
-        this.save();
-      }
-      return work?.();
-    });
-    this.employeeWrites = result.catch(() => {});
-    return result;
-  }
-
-  async persistRoster(action, rows, apply) {
-    const change = { action, rows };
+  persistRoster(action, rows, apply) {
     if (action === 'insert' && rows.some((row) => this.getEmployeeById(row.id))) {
       throw Object.assign(new Error('This employee ID is already registered.'), { status: 409 });
     }
-    await writeEmployeeChange(change, () => {
-      // A restart between the file rename and SQL commit can replay this change.
-      this.commitStoreChanges({ ...apply(), pendingEmployeeWrite: change });
-    });
-    delete this.data.pendingEmployeeWrite;
-    this.save();
+    this.commitStoreChanges(apply());
   }
 
   commitStoreChanges(changes) {
@@ -839,9 +816,9 @@ class DataStore {
     return { roster, departments: nextDepartments, changes };
   }
 
-  async saveEmployeeRoster(action, employee, headChange) {
+  saveEmployeeRoster(action, employee, headChange) {
     let leadershipChanges;
-    await this.persistRoster(action, [directoryRow(employee)], () => {
+    this.persistRoster(action, [employee], () => {
       const employees = this.data.employees || [];
       const roster = action === 'insert'
         ? [employee, ...employees]
@@ -870,8 +847,9 @@ class DataStore {
       name: empData.name,
       email: empData.email,
       department: empData.department,
+      departmentId: this.getDepartmentByName(empData.department)?.id ?? empData.departmentId,
       grade: empData.grade || 'Grade II',
-      basicSalary: Number(empData.basicSalary) || 11200,
+      basicSalary: empData.basicSalary === 0 ? 0 : Number(empData.basicSalary) || 11200,
       status: empData.status || 'Active',
       hiredDate: empData.hiredDate || new Date().toISOString().split('T')[0],
       qualification: empData.qualification || 'Degree',
@@ -883,14 +861,10 @@ class DataStore {
       ...(initialPassword ? { passwordHash: bcrypt.hashSync(initialPassword, 10), mustChangePassword: Boolean(empData.temporaryPassword ?? empData.mustChangePassword) } : {}),
       createdAt: new Date().toISOString(),
     };
-    return this.queueEmployeeWrite(() => this.saveEmployeeRoster('insert', newEmp, isHead ? 'assign' : undefined));
+    return this.saveEmployeeRoster('insert', newEmp, isHead ? 'assign' : undefined);
   }
 
   updateEmployee(id, empData) {
-    return this.queueEmployeeWrite(() => this.saveEmployeeUpdate(id, empData));
-  }
-
-  async saveEmployeeUpdate(id, empData) {
     const emp = this.getEmployeeById(id);
     if (!emp) return null;
     const nextData = { ...empData, id: emp.id };
@@ -913,20 +887,17 @@ class DataStore {
     }
     const updated = { ...emp, ...nextData, updatedAt: new Date().toISOString() };
     const departmentChanged = departmentNameKey(emp.department) !== departmentNameKey(updated.department);
+    if (departmentChanged) updated.departmentId = this.getDepartmentByName(updated.department)?.id;
     const leadershipChanged = nextData.role || (departmentChanged && hasHeadRole(updated));
     const headChange = leadershipChanged ? (hasHeadRole(updated) ? 'assign' : 'clear') : undefined;
     return this.saveEmployeeRoster('update', updated, headChange);
   }
 
   deleteEmployee(id) {
-    return this.queueEmployeeWrite(async () => {
-      const employee = this.getEmployeeById(id);
-      if (!employee) return false;
-      await this.persistRoster('delete', [{ id: employee.id }], () => ({
-        employees: this.data.employees.filter((e) => e !== employee),
-      }));
-      return true;
-    });
+    const employee = this.getEmployeeById(id);
+    if (!employee) return false;
+    this.commitStoreChanges({ employees: this.data.employees.filter((e) => e !== employee) });
+    return true;
   }
 
   importEmployees(empList = []) {
@@ -947,74 +918,29 @@ class DataStore {
         added.push(emp);
       }
     }
-    return this.queueEmployeeWrite(async () => {
-      await this.persistRoster('insert', added.map(directoryRow), () => ({
-        employees: [...(this.data.employees || []), ...added],
-      }));
-      return added;
-    });
-  }
-
-  // --- ADMIN WORKFORCE: JOB GRADES ---
-  getJobGrades() {
-    return this.data.grades || [];
-  }
-
-  addJobGrade(gradeData) {
-    if (!this.data.grades) this.data.grades = [];
-    const newGrade = {
-      id: gradeData.id || Date.now(),
-      name: gradeData.name,
-      salary: Number(gradeData.salary) || 0,
-    };
-    this.data.grades.push(newGrade);
-    this.save();
-    return newGrade;
-  }
-
-  updateJobGrade(id, gradeData) {
-    const gr = (this.data.grades || []).find((g) => String(g.id) === String(id));
-    if (!gr) return null;
-    Object.assign(gr, gradeData);
-    this.save();
-    return gr;
-  }
-
-  deleteJobGrade(id) {
-    const initialLen = (this.data.grades || []).length;
-    this.data.grades = (this.data.grades || []).filter((g) => String(g.id) !== String(id));
-    if (this.data.grades.length !== initialLen) {
-      this.save();
-      return true;
-    }
-    return false;
+    this.persistRoster('insert', added, () => ({ employees: [...(this.data.employees || []), ...added] }));
+    return added;
   }
 
   // --- ADMIN WORKFORCE: DEPARTMENTS CRUD ---
   addDepartment(deptData) {
-    return this.queueEmployeeWrite(() => {
-      const name = this.validateDepartmentName(deptData.name);
-      if (String(deptData.headId ?? '')) {
-        throw Object.assign(new Error('Assign employees to the new department before selecting a head.'), { status: 400 });
-      }
-      const newDept = {
-        id: deptData.id || String(Date.now()),
-        name,
-        code: deptData.code || name.substring(0, 3).toUpperCase(),
-        icon: deptData.icon || 'Building2',
-        description: deptData.description || '',
-        headId: '',
-        status: deptData.status || 'Active',
-        functions: deptData.functions || [],
-        programmes: deptData.programmes || [],
-      };
-      this.commitStoreChanges({ departments: [...this.getDepartments(), newDept] });
-      return newDept;
-    });
-  }
-
-  updateDepartment(id, deptData) {
-    return this.queueEmployeeWrite(() => this.saveDepartmentUpdate(id, deptData));
+    const name = this.validateDepartmentName(deptData.name);
+    if (String(deptData.headId ?? '')) {
+      throw Object.assign(new Error('Assign employees to the new department before selecting a head.'), { status: 400 });
+    }
+    const newDept = {
+      id: deptData.id || String(Date.now()),
+      name,
+      code: deptData.code || name.substring(0, 3).toUpperCase(),
+      icon: deptData.icon || 'Building2',
+      description: deptData.description || '',
+      headId: '',
+      status: deptData.status || 'Active',
+      functions: deptData.functions || [],
+      programmes: deptData.programmes || [],
+    };
+    this.commitStoreChanges({ departments: [...this.getDepartments(), newDept] });
+    return newDept;
   }
 
   validateDepartmentName(name, previous) {
@@ -1026,7 +952,7 @@ class DataStore {
     return name.trim();
   }
 
-  async saveDepartmentUpdate(id, deptData) {
+  updateDepartment(id, deptData) {
     const previous = this.getDepartmentById(id);
     if (!previous) return null;
 
@@ -1040,7 +966,6 @@ class DataStore {
     const setHead = requestedHeadId !== undefined;
     const department = { ...previous, ...details, name, id: previous.id, headId: setHead ? (head?.id ?? '') : previous.headId };
     const renamed = name !== previous.name;
-    const rows = renamed ? this.getDepartmentEmployees(previous).map((employee) => directoryRow({ ...employee, department: name })) : [];
     let workforceChanges;
 
     const apply = () => {
@@ -1059,19 +984,16 @@ class DataStore {
       return { employees, departments: result.departments.map((dept) => dept.id === department.id ? department : dept) };
     };
 
-    if (rows.length) await this.persistRoster('update', rows, apply);
-    else this.commitStoreChanges(apply());
+    this.commitStoreChanges(apply());
     return { department, workforceChanges };
   }
 
   deleteDepartment(id) {
-    return this.queueEmployeeWrite(() => {
-      const departments = this.getDepartments();
-      const remaining = departments.filter((dept) => employeeIdKey(dept.id) !== employeeIdKey(id));
-      if (remaining.length === departments.length) return false;
-      this.commitStoreChanges({ departments: remaining });
-      return true;
-    });
+    const departments = this.getDepartments();
+    const remaining = departments.filter((dept) => employeeIdKey(dept.id) !== employeeIdKey(id));
+    if (remaining.length === departments.length) return false;
+    this.commitStoreChanges({ departments: remaining });
+    return true;
   }
 
   // --- ADMIN OPERATIONS: ATTENDANCE ---
@@ -1265,7 +1187,7 @@ class DataStore {
     };
 
     const rows = employees.map((emp) => {
-      const gross = emp.basicSalary || 11200;
+      const gross = emp.basicSalary === 0 ? 0 : Number(emp.basicSalary || 11200);
       const applied = deductions.filter((deduction) => deduction.appliesTo === 'all' ||
         deduction.employeeIds.includes(String(emp.id)));
       const amount = (deduction) => {
@@ -1803,7 +1725,6 @@ class DataStore {
           link: '#/recruitment/applications',
         },
       ];
-      this.save();
     }
     return this.data.notifications;
   }
@@ -1812,7 +1733,7 @@ class DataStore {
     const list = this.getNotifications();
     const now = new Date().toISOString();
     const newNotif = {
-      id: notifData.id || `NOTIF-${String(Date.now()).slice(-4)}`,
+      id: notifData.id || `NOTIF-${randomUUID()}`,
       title: notifData.title || 'System Notification',
       message: notifData.message || '',
       type: notifData.type || 'info',
@@ -1920,7 +1841,7 @@ class DataStore {
       mustChangePassword: Boolean(emp.mustChangePassword),
       passwordChangedAt: emp.passwordChangedAt || '2026-01-15T08:00:00.000Z',
       grade: emp.grade || 'Grade II (Associate)',
-      baseSalary: emp.basicSalary ? Number(emp.basicSalary) : 11200,
+      baseSalary: emp.basicSalary === 0 ? 0 : Number(emp.basicSalary || 11200),
       employmentStatus: emp.status || 'Active',
       employmentType: emp.employmentType || 'Permanent / Full-Time',
     };
@@ -2202,9 +2123,9 @@ class DataStore {
     };
   }
 
-  getDepartmentEmployeeOptions(employeeId = '2121') {
+  async getDepartmentEmployeeOptions(employeeId = '2121') {
     const ctx = this.getDepartmentContext(employeeId);
-    const grades = (this.data.grades || []).map((g) => ({
+    const grades = (await listJobGrades()).map((g) => ({
       id: String(g.id),
       name: g.name,
       salary: Number(g.salary || 0),
@@ -2216,10 +2137,11 @@ class DataStore {
     };
   }
 
-  async createDepartmentEmployee(headEmployeeId, payload) {
+  async createDepartmentEmployee(headEmployeeId, payload, connection) {
     const ctx = this.getDepartmentContext(headEmployeeId);
-    const grades = this.data.grades || [];
-    const selectedGrade = grades.find((g) => String(g.id) === String(payload.gradeId) || g.name === payload.grade);
+    const grades = await listJobGrades(connection);
+    const selectedGrade = grades.find((g) => String(g.id) === String(payload.gradeId)) ??
+      grades.find((g) => g.name === payload.grade);
     const { employee: created } = await this.addEmployee({
       id: payload.serialNumber || payload.id,
       name: payload.fullName,

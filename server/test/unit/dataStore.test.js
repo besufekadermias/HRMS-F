@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { dataStore } from '../../src/database/dataStore.js';
+import { dataStore } from '../../src/models/dataStore.js';
 import { shiftDate } from '../../src/utils/leaveDates.js';
 
 describe('DataStore Unit Tests', () => {

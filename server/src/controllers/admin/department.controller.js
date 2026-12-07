@@ -1,4 +1,4 @@
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendSuccess, sendError } from '../../utils/apiResponse.js';
 
 export const getDepartments = (req, res) => {
@@ -26,12 +26,12 @@ export const createDepartment = async (req, res) => {
     return sendError(res, 'Department name is required.', 400);
   }
 
-  const dept = await dataStore.addDepartment({ name, code, description, headId, status, functions, programmes });
+  const dept = await dataStore.change(() => dataStore.addDepartment({ name, code, description, headId, status, functions, programmes }));
   return sendSuccess(res, dept, 'Department created successfully.', 201);
 };
 
 export const updateDepartment = async (req, res) => {
-  const updated = await dataStore.updateDepartment(req.params.id, req.body);
+  const updated = await dataStore.change(() => dataStore.updateDepartment(req.params.id, req.body));
   if (!updated) {
     return sendError(res, `Department "${req.params.id}" not found.`, 404);
   }
@@ -40,7 +40,7 @@ export const updateDepartment = async (req, res) => {
 };
 
 export const deleteDepartment = async (req, res) => {
-  const deleted = await dataStore.deleteDepartment(req.params.id);
+  const deleted = await dataStore.change(() => dataStore.deleteDepartment(req.params.id));
   if (!deleted) {
     return sendError(res, `Department "${req.params.id}" not found.`, 404);
   }

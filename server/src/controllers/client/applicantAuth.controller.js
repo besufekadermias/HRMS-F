@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { getPool } from '../../config/db.js';
-import { ensureAuthTables } from '../../database/authTables.js';
 import { startSession } from '../../services/auth/session.js';
 import { sendError, sendSuccess } from '../../utils/apiResponse.js';
 
@@ -15,7 +14,6 @@ export async function registerApplicant(req, res) {
     return sendError(res, 'Use at least 8 characters and at most 72 bytes for your password.', 400);
   }
 
-  await ensureAuthTables();
   const passwordHash = await bcrypt.hash(password, 12);
   try {
     await getPool().execute('INSERT INTO applicant_accounts (id, name, email, phone, password_hash) VALUES (?, ?, ?, ?, ?)',
@@ -36,7 +34,6 @@ export async function loginApplicant(req, res) {
   const { email } = applicantFields(req.body);
   const password = req.body?.password;
   if (!email || typeof password !== 'string' || !password) return sendError(res, 'Enter your email and password.', 400);
-  await ensureAuthTables();
   const [rows] = await getPool().execute('SELECT id, name, email, phone, password_hash FROM applicant_accounts WHERE email = ?', [email]);
   const row = rows[0];
   if (!row || bcrypt.truncates(password) || !await bcrypt.compare(password, row.password_hash)) {

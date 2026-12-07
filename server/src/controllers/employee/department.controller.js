@@ -1,4 +1,4 @@
-import { dataStore } from '../../database/dataStore.js';
+import { dataStore } from '../../models/dataStore.js';
 import { sendError } from '../../utils/apiResponse.js';
 
 import { resolveEmployeeIdFromRequest as resolveEmployeeId } from '../auth/auth.controller.js';
@@ -14,8 +14,8 @@ export const getDepartmentTeam = (req, res) => {
   return res.json({ department: data.department, employees: data.employees });
 };
 
-export const getDepartmentEmployeeOptions = (req, res) => {
-  const data = dataStore.getDepartmentEmployeeOptions(resolveEmployeeId(req));
+export const getDepartmentEmployeeOptions = async (req, res) => {
+  const data = await dataStore.getDepartmentEmployeeOptions(resolveEmployeeId(req));
   return res.json(data);
 };
 
@@ -37,6 +37,11 @@ export const createDepartmentEmployee = async (req, res) => {
   if (typeof req.body.temporaryPassword !== 'string' || req.body.temporaryPassword.length < 8 || Buffer.byteLength(req.body.temporaryPassword) > 72) {
     return sendError(res, 'Enter a temporary password of at least 8 characters and at most 72 bytes.', 400);
   }
-  const employee = await dataStore.createDepartmentEmployee(resolveEmployeeId(req), req.body);
+  const employee = await dataStore.change((connection) => {
+    const current = dataStore.getEmployeeById(req.account.id);
+    if (!current || dataStore.mapToEmployeeUser(current).role !== 'DEPARTMENT_HEAD') return null;
+    return dataStore.createDepartmentEmployee(current.id, req.body, connection);
+  });
+  if (!employee) return sendError(res, 'Department head access is required.', 403);
   return res.status(201).json({ employee });
 };
